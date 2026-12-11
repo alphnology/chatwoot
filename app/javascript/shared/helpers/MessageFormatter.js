@@ -1,29 +1,33 @@
 import MarkdownIt from 'markdown-it';
 import mila from 'markdown-it-link-attributes';
 import mentionPlugin from './markdownIt/link';
+import linkifyHardBreakPlugin from './markdownIt/linkifyHardBreak';
+import { sanitizePixelValue } from './sanitizeData';
 
-// [ALPHNOLOGY] Upstream PR #14516 owns image sizing now (cw_image_width, with
-// cw_image_height kept for legacy messages). The sole fork deviation is the try/catch
-// in the body: inline-pasted images can carry relative or blob srcs, and an unguarded
-// `new URL()` throws and breaks rendering of the entire message. Candidate to upstream.
+const parseImageUrl = src => {
+  try {
+    return new URL(src, window.location.href);
+  } catch {
+    return null;
+  }
+};
+
 const setImageSizing = inlineToken => {
   const imgSrc = inlineToken.attrGet('src');
   if (!imgSrc) return;
-  try {
-    const url = new URL(imgSrc);
-    const width = url.searchParams.get('cw_image_width');
-    if (width) {
-      inlineToken.attrSet(
-        'style',
-        `width: ${width}; max-width: 100%; height: auto;`
-      );
-      return;
-    }
-    const height = url.searchParams.get('cw_image_height');
-    if (height) inlineToken.attrSet('style', `height: ${height};`);
-  } catch {
-    // relative or invalid URL — leave the image unstyled rather than throwing
+  const url = parseImageUrl(imgSrc);
+  if (!url) return;
+  const width = sanitizePixelValue(url.searchParams.get('cw_image_width'));
+  if (width) {
+    inlineToken.attrSet(
+      'style',
+      `width: ${width}; max-width: 100%; height: auto;`
+    );
+    return;
   }
+  const rawHeight = url.searchParams.get('cw_image_height');
+  const height = rawHeight === 'auto' ? 'auto' : sanitizePixelValue(rawHeight);
+  if (height) inlineToken.attrSet('style', `height: ${height};`);
 };
 
 const processInlineToken = blockToken => {
@@ -48,6 +52,20 @@ const imgResizeManager = md => {
   });
 };
 
+// Empty table cells collapse to zero height; fill them with an nbsp like the email renderer.
+const fillEmptyTableCells = md => {
+  md.core.ruler.after('inline', 'fill-empty-table-cells', state => {
+    state.tokens.forEach((token, index) => {
+      if (token.type !== 'th_open' && token.type !== 'td_open') return;
+      const inline = state.tokens[index + 1];
+      if (inline.children.length) return;
+      const nbsp = new state.Token('text', '', 0);
+      nbsp.content = '\u00a0';
+      inline.children.push(nbsp);
+    });
+  });
+};
+
 const createMarkdownInstance = (linkify = true) => {
   return MarkdownIt({
     html: false,
@@ -62,6 +80,8 @@ const createMarkdownInstance = (linkify = true) => {
     .disable(['lheading'])
     .use(mentionPlugin)
     .use(imgResizeManager)
+    .use(fillEmptyTableCells)
+    .use(linkifyHardBreakPlugin)
     .use(mila, {
       attrs: {
         class: 'link',
