@@ -62,6 +62,8 @@
         inboxEventsEnabled: '<%= ENV['ENABLE_INBOX_EVENTS'].present? %>',
         searchTimeRangeLimitDays: <%= Limits.search_time_range_limit_days %>,
         autoResolveMinMinutes: <%= Limits.auto_resolve_min_minutes %>,
+        <%# [ALPHNOLOGY] shows the Palomar emulator toggle on WhatsApp Cloud inboxes %>
+        whatsappEmulatorEnabled: '<%= ENV['WHATSAPP_EMULATOR_BASE_URL'].present? %>',
         selectedLocale: '<%= I18n.locale %>'
       }
       window.globalConfig = <%= raw @global_config.to_json %>

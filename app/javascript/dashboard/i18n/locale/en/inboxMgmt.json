@@ -333,6 +333,10 @@
           "PLACEHOLDER": "App secret of your Meta app",
           "ERROR": "Please enter a valid value."
         },
+        "EMULATOR": {
+          "LABEL": "Use the WhatsApp emulator (Palomar)",
+          "HELP": "Send this inbox's WhatsApp API calls to the local emulator configured on this installation instead of Meta."
+        },
         "API_CALLBACK": {
           "TITLE": "Callback URL",
           "SUBTITLE": "You have to configure the webhook URL and the verification token in the Facebook Developer portal with the values shown below.",
@@ -1323,6 +1327,8 @@
       "WHATSAPP_APP_SECRET_SUBHEADER": "Enter the app secret of your Meta app (App settings > Basic). It is used to verify that incoming webhooks come from Meta.",
       "WHATSAPP_APP_SECRET_MISSING": "Incoming webhooks for this inbox are not verified yet. Add your Meta app secret to complete the setup.",
       "WHATSAPP_APP_SECRET_PLACEHOLDER": "Enter the app secret here",
+      "WHATSAPP_EMULATOR_TITLE": "WhatsApp emulator (Palomar)",
+      "WHATSAPP_EMULATOR_SUBHEADER": "Send this inbox's WhatsApp API calls to the local emulator configured on this installation instead of Meta. Webhooks are registered again when you change it.",
       "WHATSAPP_BUSINESS_MANAGEMENT_TOKEN_ADD_TITLE": "Add Business Management Token",
       "WHATSAPP_BUSINESS_MANAGEMENT_TOKEN_REPLACE_TITLE": "Replace Business Management Token",
       "WHATSAPP_BUSINESS_MANAGEMENT_TOKEN_CONFIGURED": "Business management token configured",

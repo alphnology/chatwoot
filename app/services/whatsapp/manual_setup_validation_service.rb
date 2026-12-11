@@ -2,11 +2,12 @@ class Whatsapp::ManualSetupValidationService
   LOG_PREFIX = '[WHATSAPP MANUAL SETUP]'.freeze
   MESSAGING_PERMISSION = 'whatsapp_business_messaging'.freeze
 
-  def initialize(waba_id:, phone_number_id:, access_token:)
+  # [ALPHNOLOGY] emulator: validate against the Palomar emulator instead of Meta
+  def initialize(waba_id:, phone_number_id:, access_token:, emulator: false)
     @waba_id = waba_id
     @phone_number_id = phone_number_id
     @access_token = access_token
-    @api_client = Whatsapp::FacebookApiClient.new(access_token)
+    @api_client = Whatsapp::FacebookApiClient.new(access_token, base_url: Channel::Whatsapp.graph_api_base_url(emulator: emulator))
   end
 
   def perform

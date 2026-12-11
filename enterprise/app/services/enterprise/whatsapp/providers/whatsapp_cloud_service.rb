@@ -45,7 +45,7 @@ module Enterprise::Whatsapp::Providers::WhatsappCloudService
   private
 
   def calls_phone_id_path
-    base = ENV.fetch('WHATSAPP_CLOUD_BASE_URL', 'https://graph.facebook.com')
+    base = whatsapp_channel.graph_api_base_url # [ALPHNOLOGY] per-inbox Graph host
     version = GlobalConfigService.load('WHATSAPP_API_VERSION', WHATSAPP_CALLING_API_VERSION_FALLBACK)
     "#{base}/#{version}/#{whatsapp_channel.provider_config['phone_number_id']}"
   end

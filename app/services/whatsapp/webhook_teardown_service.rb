@@ -6,7 +6,7 @@ class Whatsapp::WebhookTeardownService
   def perform
     return unless should_teardown_webhook?
 
-    api_client = Whatsapp::FacebookApiClient.new(provider_config['api_key'])
+    api_client = Whatsapp::FacebookApiClient.new(provider_config['api_key'], base_url: @channel.graph_api_base_url) # [ALPHNOLOGY]
 
     clear_phone_number_override(api_client)
     deregister_phone_number(api_client)

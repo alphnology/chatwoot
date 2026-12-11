@@ -44,6 +44,9 @@ class Channel::Whatsapp < ApplicationRecord
   after_update_commit :log_credentials_transfer, if: :saved_change_to_provider_config?
   before_destroy :teardown_webhooks
   after_commit :setup_webhooks, on: :create, if: :should_auto_setup_webhooks?
+  # [ALPHNOLOGY] moving an inbox between Meta and the Palomar emulator registers its webhook on the new host
+  # (a separate method: two commit callbacks naming the same method collapse into the last one)
+  after_update_commit :setup_webhooks_on_emulator_toggle, if: :emulator_toggled?
 
   def name
     'Whatsapp'
@@ -76,6 +79,19 @@ class Channel::Whatsapp < ApplicationRecord
     else
       Whatsapp::Providers::Whatsapp360DialogService.new(whatsapp_channel: self)
     end
+  end
+
+  # [ALPHNOLOGY] Graph API host for this inbox. Inboxes flagged `emulator: true` talk to the local
+  # Palomar emulator configured by WHATSAPP_EMULATOR_BASE_URL (raises if unset), so real and emulated
+  # inboxes can coexist. The host comes from ENV only, never from provider_config, to avoid SSRF.
+  def self.graph_api_base_url(emulator: false)
+    return ENV.fetch('WHATSAPP_EMULATOR_BASE_URL') if emulator
+
+    ENV.fetch('WHATSAPP_CLOUD_BASE_URL', 'https://graph.facebook.com')
+  end
+
+  def graph_api_base_url
+    self.class.graph_api_base_url(emulator: provider_config['emulator'] == true)
   end
 
   def template_access_token
@@ -214,6 +230,17 @@ class Channel::Whatsapp < ApplicationRecord
 
   def teardown_webhooks
     Whatsapp::WebhookTeardownService.new(self).perform
+  end
+
+  def setup_webhooks_on_emulator_toggle
+    setup_webhooks
+  end
+
+  def emulator_toggled?
+    return false unless provider == 'whatsapp_cloud' && saved_change_to_provider_config?
+
+    before, after = saved_change_to_provider_config
+    before&.dig('emulator') != after['emulator']
   end
 
   def should_auto_setup_webhooks?

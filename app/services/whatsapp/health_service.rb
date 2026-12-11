@@ -14,7 +14,6 @@ class Whatsapp::HealthService
     end
   end
 
-  BASE_URI = 'https://graph.facebook.com'.freeze
   MINIMUM_HEALTH_API_VERSION = 24.0
   BUSINESS_HEALTH_FIELDS = %i[business_account_id business_account_name business_portfolio_id business_portfolio_name].freeze
   PERSISTED_FIELDS = %i[
@@ -87,7 +86,7 @@ class Whatsapp::HealthService
 
   def fetch_graph_data(resource_id, fields)
     response = HTTParty.get(
-      "#{BASE_URI}/#{@api_version}/#{resource_id}",
+      "#{@channel.graph_api_base_url}/#{@api_version}/#{resource_id}", # [ALPHNOLOGY] per-inbox Graph host
       query: {
         fields: fields,
         access_token: @access_token

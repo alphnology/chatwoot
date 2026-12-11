@@ -81,7 +81,7 @@ class Whatsapp::CallingHealthService
   def graph_get(path, token)
     version = GlobalConfigService.load('WHATSAPP_API_VERSION', 'v22.0')
     response = HTTParty.get(
-      "https://graph.facebook.com/#{version}/#{path}",
+      "#{channel.graph_api_base_url}/#{version}/#{path}", # [ALPHNOLOGY] per-inbox Graph host
       headers: { 'Authorization' => "Bearer #{token}" }, timeout: REQUEST_TIMEOUT_SECONDS
     )
     raise "GET #{path} failed with status #{response.code}" unless response.success?

@@ -133,7 +133,8 @@ class Whatsapp::CsatTemplateService
     }
   end
 
+  # [ALPHNOLOGY] per-inbox Graph host (Palomar emulator support)
   def api_base_path
-    ENV.fetch('WHATSAPP_CLOUD_BASE_URL', 'https://graph.facebook.com')
+    @whatsapp_channel.graph_api_base_url
   end
 end

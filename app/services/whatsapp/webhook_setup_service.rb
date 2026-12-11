@@ -5,7 +5,6 @@ class Whatsapp::WebhookSetupService
     @channel = channel
     @waba_id = waba_id || channel.provider_config['business_account_id']
     @access_token = access_token || channel.provider_config['api_key']
-    @api_client = Whatsapp::FacebookApiClient.new(@access_token)
     @is_coexistence = is_coexistence
   end
 
@@ -23,6 +22,11 @@ class Whatsapp::WebhookSetupService
   end
 
   private
+
+  # [ALPHNOLOGY] built lazily against the inbox's Graph host, so a nil channel still fails in validate_parameters!
+  def api_client
+    @api_client ||= Whatsapp::FacebookApiClient.new(@access_token, base_url: @channel.graph_api_base_url)
+  end
 
   # Coexistence numbers come pre-registered, so /register is redundant. @is_coexistence (from the
   # FE's FINISH event) skips the health API call entirely; the is_on_biz_app fallback only runs for
@@ -48,7 +52,7 @@ class Whatsapp::WebhookSetupService
     phone_number_id = @channel.provider_config['phone_number_id']
     pin = fetch_or_create_pin
 
-    @api_client.register_phone_number(phone_number_id, pin)
+    api_client.register_phone_number(phone_number_id, pin)
     store_pin(pin)
   rescue StandardError => e
     @registration_error = e
@@ -75,7 +79,7 @@ class Whatsapp::WebhookSetupService
     verify_token = @channel.provider_config['webhook_verify_token']
     phone_number_id = @channel.provider_config['phone_number_id']
 
-    @api_client.subscribe_phone_number_webhook(@waba_id, phone_number_id, callback_url, verify_token, subscribed_fields: subscribed_fields)
+    api_client.subscribe_phone_number_webhook(@waba_id, phone_number_id, callback_url, verify_token, subscribed_fields: subscribed_fields)
   rescue StandardError => e
     Rails.logger.error("[WHATSAPP] Webhook setup failed: #{e.message}")
     raise "Webhook setup failed: #{e.message}"
@@ -114,7 +118,7 @@ class Whatsapp::WebhookSetupService
 
     # A connected number is already registered even if its one-time code verification has expired.
     # Otherwise, ownership verification makes it eligible for registration.
-    verified = @api_client.phone_number_verified?(phone_number_id)
+    verified = api_client.phone_number_verified?(phone_number_id)
     Rails.logger.info("[WHATSAPP] Phone number #{phone_number_id} is ready for setup: #{verified}")
 
     verified

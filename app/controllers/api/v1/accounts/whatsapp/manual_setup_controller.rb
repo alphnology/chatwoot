@@ -50,7 +50,7 @@ class Api::V1::Accounts::Whatsapp::ManualSetupController < Api::V1::Accounts::Ba
   end
 
   def validation_service
-    Whatsapp::ManualSetupValidationService.new(**connection_params.to_h.symbolize_keys)
+    Whatsapp::ManualSetupValidationService.new(**connection_params.to_h.symbolize_keys, emulator: emulator_param)
   end
 
   def connection_params
@@ -58,7 +58,12 @@ class Api::V1::Accounts::Whatsapp::ManualSetupController < Api::V1::Accounts::Ba
   end
 
   def connect_params
-    params.permit(:waba_id, :phone_number_id, :access_token, :app_secret, :inbox_name)
+    params.permit(:waba_id, :phone_number_id, :access_token, :app_secret, :inbox_name).merge(emulator: emulator_param)
+  end
+
+  # [ALPHNOLOGY] opt into the Palomar emulator; only a JSON boolean true counts
+  def emulator_param
+    params[:emulator] == true
   end
 
   def connection_response(setup)
