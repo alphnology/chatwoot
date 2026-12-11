@@ -35,7 +35,8 @@ services:
       - 3000:3000
     env_file: .env
     environment:
-      - VITE_DEV_SERVER_HOST=vite
+      # [ALPHNOLOGY] vite_ruby reads VITE_RUBY_HOST (not VITE_DEV_SERVER_HOST): find the dev server on the vite service
+      - VITE_RUBY_HOST=vite
       - NODE_ENV=development
       - RAILS_ENV=development
     entrypoint: docker/entrypoints/rails.sh
@@ -74,7 +75,9 @@ services:
     ports:
       - "3036:3036" # Vite dev server
     environment:
-      - VITE_DEV_SERVER_HOST=0.0.0.0
+      # [ALPHNOLOGY] listen on all interfaces so rails can proxy to it, and accept rails' "Host: vite"
+      - VITE_RUBY_HOST=0.0.0.0
+      - __VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS=vite
       - NODE_ENV=development
       - RAILS_ENV=development
     entrypoint: docker/entrypoints/vite.sh
