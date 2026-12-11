@@ -27,7 +27,7 @@ class Whatsapp::Providers::WhatsappCloudContactInfoRequestService < Whatsapp::Pr
 
   def phone_id_path
     api_version = GlobalConfigService.load('WHATSAPP_API_VERSION', 'v22.0')
-    base_url = ENV.fetch('WHATSAPP_CLOUD_BASE_URL', 'https://graph.facebook.com')
+    base_url = whatsapp_channel.graph_api_base_url # [ALPHNOLOGY] per-inbox Graph host
     "#{base_url}/#{api_version}/#{whatsapp_channel.provider_config['phone_number_id']}"
   end
 

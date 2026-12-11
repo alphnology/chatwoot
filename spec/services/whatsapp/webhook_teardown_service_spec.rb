@@ -22,7 +22,7 @@ RSpec.describe Whatsapp::WebhookTeardownService do
 
       it 'calls clear_phone_number_callback_override on Facebook API client' do
         api_client = instance_double(Whatsapp::FacebookApiClient)
-        allow(Whatsapp::FacebookApiClient).to receive(:new).with('test_api_key').and_return(api_client)
+        allow(Whatsapp::FacebookApiClient).to receive(:new).with('test_api_key', base_url: 'https://graph.facebook.com').and_return(api_client)
         allow(api_client).to receive(:clear_phone_number_callback_override).with('test_phone_id')
         allow(api_client).to receive(:deregister_phone_number).with('test_phone_id')
 
@@ -33,7 +33,7 @@ RSpec.describe Whatsapp::WebhookTeardownService do
 
       it 'deregisters the phone number so it is freed from the app' do
         api_client = instance_double(Whatsapp::FacebookApiClient)
-        allow(Whatsapp::FacebookApiClient).to receive(:new).with('test_api_key').and_return(api_client)
+        allow(Whatsapp::FacebookApiClient).to receive(:new).with('test_api_key', base_url: 'https://graph.facebook.com').and_return(api_client)
         allow(api_client).to receive(:clear_phone_number_callback_override)
         allow(api_client).to receive(:deregister_phone_number).with('test_phone_id')
 
@@ -82,7 +82,7 @@ RSpec.describe Whatsapp::WebhookTeardownService do
 
       it 'clears the phone number callback override' do
         api_client = instance_double(Whatsapp::FacebookApiClient)
-        allow(Whatsapp::FacebookApiClient).to receive(:new).with('manual_api_key').and_return(api_client)
+        allow(Whatsapp::FacebookApiClient).to receive(:new).with('manual_api_key', base_url: 'https://graph.facebook.com').and_return(api_client)
         allow(api_client).to receive(:clear_phone_number_callback_override).with('manual_phone_id')
 
         service.perform

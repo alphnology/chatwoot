@@ -6,12 +6,15 @@ import { required } from '@vuelidate/validators';
 import router from '../../../../index';
 import { isPhoneE164OrEmpty, isNumber } from 'shared/helpers/Validators';
 import InboxesAPI from 'dashboard/api/inboxes';
+import { useConfig } from 'dashboard/composables/useConfig';
 
 import NextButton from 'dashboard/components-next/button/Button.vue';
+import Checkbox from 'dashboard/components-next/checkbox/Checkbox.vue';
 
 export default {
   components: {
     NextButton,
+    Checkbox,
   },
   props: {
     enableCallingOnComplete: {
@@ -20,7 +23,8 @@ export default {
     },
   },
   setup() {
-    return { v$: useVuelidate() };
+    const { whatsappEmulatorEnabled } = useConfig();
+    return { v$: useVuelidate(), whatsappEmulatorEnabled };
   },
   data() {
     return {
@@ -30,6 +34,8 @@ export default {
       appSecret: '',
       phoneNumberId: '',
       businessAccountId: '',
+      // [ALPHNOLOGY] route this inbox to the Palomar emulator
+      useEmulator: false,
     };
   },
   computed: {
@@ -64,6 +70,7 @@ export default {
                 app_secret: this.appSecret,
                 phone_number_id: this.phoneNumberId,
                 business_account_id: this.businessAccountId,
+                ...(this.useEmulator && { emulator: true }),
               },
             },
           }
@@ -198,6 +205,19 @@ export default {
         </span>
       </label>
     </div>
+    <!-- [ALPHNOLOGY] Palomar emulator toggle, only when the installation configures one -->
+    <label
+      v-if="whatsappEmulatorEnabled"
+      class="flex items-start gap-2 cursor-pointer"
+    >
+      <Checkbox v-model="useEmulator" class="mt-0.5" />
+      <span class="flex flex-col gap-1">
+        <span>{{ $t('INBOX_MGMT.ADD.WHATSAPP.EMULATOR.LABEL') }}</span>
+        <span class="text-body-main text-n-slate-11">
+          {{ $t('INBOX_MGMT.ADD.WHATSAPP.EMULATOR.HELP') }}
+        </span>
+      </span>
+    </label>
 
     <div class="w-full mt-4">
       <NextButton

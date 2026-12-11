@@ -17,6 +17,7 @@ import TextArea from 'next/textarea/TextArea.vue';
 import { sanitizeAllowedDomains } from 'dashboard/helper/URLHelper';
 import WhatsappBusinessManagementToken from './WhatsappBusinessManagementToken.vue';
 import HmacSecretKey from './components/HmacSecretKey.vue';
+import { useConfig } from 'dashboard/composables/useConfig';
 
 export default {
   components: {
@@ -40,7 +41,8 @@ export default {
   },
   setup() {
     const { runEmbeddedSignup } = useWhatsappEmbeddedSignup();
-    return { v$: useVuelidate(), runEmbeddedSignup };
+    const { whatsappEmulatorEnabled } = useConfig();
+    return { v$: useVuelidate(), runEmbeddedSignup, whatsappEmulatorEnabled };
   },
   data() {
     return {
@@ -53,6 +55,7 @@ export default {
       isUpdatingAllowedDomains: false,
       isSettingDefaults: false,
       isReconfiguring: false,
+      useWhatsappEmulator: false,
     };
   },
   validations: {
@@ -89,6 +92,9 @@ export default {
     allowMobileWebview() {
       if (!this.isSettingDefaults) this.handleMobileWebviewFlag();
     },
+    useWhatsappEmulator() {
+      if (!this.isSettingDefaults) this.updateWhatsappEmulator();
+    },
     hmacMandatory() {
       if (!this.isSettingDefaults && this.isAWebWidgetInbox)
         this.handleHmacFlag();
@@ -105,6 +111,7 @@ export default {
         this.inbox.selected_feature_flags || []
       ).includes('allow_mobile_webview');
       this.allowedDomains = this.inbox.allowed_domains || '';
+      this.useWhatsappEmulator = this.inbox.provider_config?.emulator === true;
       this.$nextTick(() => {
         this.isSettingDefaults = false;
       });
@@ -205,6 +212,26 @@ export default {
         this.whatsAppAppSecret = '';
         useAlert(this.$t('INBOX_MGMT.EDIT.API.SUCCESS_MESSAGE'));
       } catch (error) {
+        useAlert(this.$t('INBOX_MGMT.EDIT.API.ERROR_MESSAGE'));
+      }
+    },
+    // [ALPHNOLOGY] switch this inbox between Meta and the Palomar emulator
+    async updateWhatsappEmulator() {
+      const { emulator, ...providerConfig } = this.inbox.provider_config;
+      try {
+        await this.$store.dispatch('inboxes/updateInbox', {
+          id: this.inbox.id,
+          formData: false,
+          channel: {
+            provider_config: {
+              ...providerConfig,
+              ...(this.useWhatsappEmulator && { emulator: true }),
+            },
+          },
+        });
+        useAlert(this.$t('INBOX_MGMT.EDIT.API.SUCCESS_MESSAGE'));
+      } catch (error) {
+        this.setDefaults();
         useAlert(this.$t('INBOX_MGMT.EDIT.API.ERROR_MESSAGE'));
       }
     },
@@ -449,6 +476,15 @@ export default {
 
       <!-- Manual Setup Section -->
       <template v-else-if="!isEmbeddedSignupWhatsApp">
+        <!-- [ALPHNOLOGY] Palomar emulator toggle, only when the installation configures one -->
+        <SettingsToggleSection
+          v-if="whatsappEmulatorEnabled && inbox.provider === 'whatsapp_cloud'"
+          v-model="useWhatsappEmulator"
+          :header="$t('INBOX_MGMT.SETTINGS_POPUP.WHATSAPP_EMULATOR_TITLE')"
+          :description="
+            $t('INBOX_MGMT.SETTINGS_POPUP.WHATSAPP_EMULATOR_SUBHEADER')
+          "
+        />
         <SettingsFieldSection
           :label="$t('INBOX_MGMT.SETTINGS_POPUP.WHATSAPP_WEBHOOK_TITLE')"
           :help-text="

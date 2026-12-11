@@ -112,8 +112,9 @@ class Whatsapp::Providers::WhatsappCloudService < Whatsapp::Providers::BaseServi
     @csat_template_service ||= Whatsapp::CsatTemplateService.new(whatsapp_channel)
   end
 
+  # [ALPHNOLOGY] per-inbox Graph host (Palomar emulator support)
   def api_base_path
-    ENV.fetch('WHATSAPP_CLOUD_BASE_URL', 'https://graph.facebook.com')
+    whatsapp_channel.graph_api_base_url
   end
 
   # TODO: See if we can unify the API versions and for both paths and make it consistent with out facebook app API versions

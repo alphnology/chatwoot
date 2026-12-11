@@ -1,5 +1,4 @@
 class Whatsapp::BusinessProfileService
-  BASE_URI = 'https://graph.facebook.com'.freeze
   FIELDS = %w[about address description email profile_picture_url websites vertical].freeze
 
   def initialize(channel, api_version:)
@@ -9,7 +8,8 @@ class Whatsapp::BusinessProfileService
 
   def fetch
     response = HTTParty.get(
-      "#{BASE_URI}/#{@api_version}/#{@channel.provider_config['phone_number_id']}/whatsapp_business_profile",
+      # [ALPHNOLOGY] per-inbox Graph host
+      "#{@channel.graph_api_base_url}/#{@api_version}/#{@channel.provider_config['phone_number_id']}/whatsapp_business_profile",
       query: {
         fields: FIELDS.join(','),
         access_token: @channel.provider_config['api_key']

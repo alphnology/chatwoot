@@ -1,7 +1,7 @@
 class Whatsapp::ManualWebhookStatusService
   def initialize(channel)
     @channel = channel
-    @api_client = Whatsapp::FacebookApiClient.new(channel.provider_config['api_key'])
+    @api_client = Whatsapp::FacebookApiClient.new(channel.provider_config['api_key'], base_url: channel.graph_api_base_url) # [ALPHNOLOGY]
   end
 
   def perform

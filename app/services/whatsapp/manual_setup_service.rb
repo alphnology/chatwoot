@@ -8,6 +8,8 @@ class Whatsapp::ManualSetupService
     @access_token = access_token
     @app_secret = options[:app_secret]
     @inbox_name = options[:inbox_name]
+    # [ALPHNOLOGY] emulator: create the inbox against the Palomar emulator instead of Meta
+    @emulator = options[:emulator] == true
   end
 
   def perform
@@ -27,7 +29,8 @@ class Whatsapp::ManualSetupService
     Whatsapp::ManualSetupValidationService.new(
       waba_id: @waba_id,
       phone_number_id: @phone_number_id,
-      access_token: @access_token
+      access_token: @access_token,
+      emulator: @emulator
     ).perform
   end
 
@@ -41,7 +44,8 @@ class Whatsapp::ManualSetupService
           phone_number_id: preview[:phone_number_id],
           business_account_id: preview[:waba_id],
           app_secret: @app_secret,
-          source: 'manual_setup_v2'
+          source: 'manual_setup_v2',
+          **(@emulator ? { emulator: true } : {})
         }
       )
       @account.inboxes.create!(

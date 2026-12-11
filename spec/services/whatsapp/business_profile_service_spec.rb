@@ -6,6 +6,7 @@ RSpec.describe Whatsapp::BusinessProfileService do
   let(:channel) do
     instance_double(
       Channel::Whatsapp,
+      graph_api_base_url: 'https://graph.facebook.com',
       provider_config: {
         'api_key' => 'test_access_token',
         'phone_number_id' => 'test_phone_number_id'

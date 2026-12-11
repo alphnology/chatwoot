@@ -10,7 +10,9 @@ import Banner from 'dashboard/components-next/banner/Banner.vue';
 import Button from 'dashboard/components-next/button/Button.vue';
 import Icon from 'dashboard/components-next/icon/Icon.vue';
 import Input from 'dashboard/components-next/input/Input.vue';
+import Checkbox from 'dashboard/components-next/checkbox/Checkbox.vue';
 import { useAlert } from 'dashboard/composables';
+import { useConfig } from 'dashboard/composables/useConfig';
 import { useBranding } from 'shared/composables/useBranding';
 import { copyTextToClipboard } from 'shared/helpers/clipboard';
 import ManualSetupVideo from './whatsapp/ManualSetupVideo.vue';
@@ -20,6 +22,9 @@ const { replaceInstallationName } = useBranding();
 const route = useRoute();
 const router = useRouter();
 const store = useStore();
+// [ALPHNOLOGY] route this inbox to the Palomar emulator when the installation configures one
+const { whatsappEmulatorEnabled } = useConfig();
+const useEmulator = ref(false);
 
 const TOTAL_STEPS = 5;
 const POLL_INTERVAL = 2000;
@@ -208,6 +213,7 @@ const verifyDetails = async () => {
       waba_id: form.wabaId.trim(),
       phone_number_id: form.phoneNumberId.trim(),
       access_token: form.accessToken.trim(),
+      emulator: useEmulator.value,
     });
     preview.value = data;
     form.inboxName = data.suggested_inbox_name;
@@ -270,6 +276,7 @@ const connectNumber = async () => {
       access_token: form.accessToken.trim(),
       app_secret: form.appSecret.trim(),
       inbox_name: form.inboxName.trim(),
+      emulator: useEmulator.value,
     });
     inboxId.value = data.id;
     connection.numberAccess = Boolean(data.number_access);
@@ -596,6 +603,21 @@ const continueToAgents = async () => {
               @click="showAccessToken = !showAccessToken"
             />
           </div>
+          <!-- [ALPHNOLOGY] Palomar emulator toggle -->
+          <label
+            v-if="whatsappEmulatorEnabled"
+            class="mt-4 flex items-start gap-2 cursor-pointer"
+          >
+            <Checkbox v-model="useEmulator" class="mt-0.5" />
+            <span class="flex flex-col gap-1">
+              <span class="text-body-main text-n-slate-12">
+                {{ t('INBOX_MGMT.ADD.WHATSAPP.EMULATOR.LABEL') }}
+              </span>
+              <span class="text-body-main text-n-slate-11">
+                {{ t('INBOX_MGMT.ADD.WHATSAPP.EMULATOR.HELP') }}
+              </span>
+            </span>
+          </label>
           <p
             v-if="!errorMessage"
             class="mt-3 flex items-start gap-2 text-sm text-n-amber-11"

@@ -48,6 +48,12 @@ export function useConfig() {
    */
   const searchTimeRangeLimitDays = config.searchTimeRangeLimitDays;
 
+  /**
+   * [ALPHNOLOGY] Whether a WhatsApp Cloud emulator (WHATSAPP_EMULATOR_BASE_URL) is configured.
+   * @type {boolean}
+   */
+  const whatsappEmulatorEnabled = config.whatsappEmulatorEnabled === 'true';
+
   return {
     hostURL,
     vapidPublicKey,
@@ -56,5 +62,6 @@ export function useConfig() {
     enterprisePlanName,
     inboxEventsEnabled,
     searchTimeRangeLimitDays,
+    whatsappEmulatorEnabled,
   };
 }

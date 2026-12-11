@@ -59,7 +59,7 @@ class Whatsapp::MediaUploadService
   end
 
   def upload_url
-    base_path = ENV.fetch('WHATSAPP_CLOUD_BASE_URL', 'https://graph.facebook.com')
+    base_path = @whatsapp_channel.graph_api_base_url # [ALPHNOLOGY] per-inbox Graph host
     version = GlobalConfigService.load('WHATSAPP_API_VERSION', WHATSAPP_API_VERSION_FALLBACK)
     "#{base_path}/#{version}/#{@whatsapp_channel.provider_config['phone_number_id']}/media"
   end
