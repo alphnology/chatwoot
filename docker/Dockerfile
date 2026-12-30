@@ -5,6 +5,25 @@ ARG RAILS_ENV=production
 
 # pre-build stage
 FROM node:24.22.1-alpine as node
+
+# libvips from source: Alpine's package lags upstream (chatwoot #17112)
+FROM ruby:3.4.13-alpine3.23 AS libvips
+ARG LIBVIPS_VERSION=8.18.7
+ARG LIBVIPS_SHA256=5baaead3b0bb20ffdb9e9ff09aa9fda08620923df77b63b436654cb5e0b3bf94
+RUN apk add --no-cache build-base meson pkgconf curl xz \
+  glib-dev expat-dev libjpeg-turbo-dev libspng-dev libwebp-dev tiff-dev cgif-dev \
+  libexif-dev lcms2-dev libimagequant-dev highway-dev \
+  && curl -fsSL "https://github.com/libvips/libvips/releases/download/v${LIBVIPS_VERSION}/vips-${LIBVIPS_VERSION}.tar.xz" -o /tmp/vips.tar.xz \
+  && echo "${LIBVIPS_SHA256}  /tmp/vips.tar.xz" | sha256sum -c - \
+  && tar -xf /tmp/vips.tar.xz -C /tmp \
+  && meson setup /tmp/vips-build "/tmp/vips-${LIBVIPS_VERSION}" --prefix=/usr/local --libdir=lib \
+    --buildtype=release -Db_ndebug=true -Dauto_features=disabled -Dintrospection=disabled -Dcplusplus=false -Dmodules=disabled \
+    -Dzlib=enabled -Djpeg=enabled -Dspng=enabled -Dwebp=enabled -Dtiff=enabled -Dcgif=enabled -Dexif=enabled \
+    -Dlcms=enabled -Dimagequant=enabled -Dhighway=enabled \
+  && meson compile -C /tmp/vips-build \
+  && DESTDIR=/libvips meson install --strip -C /tmp/vips-build \
+  && rm -rf /libvips/usr/local/include /libvips/usr/local/share /libvips/usr/local/lib/pkgconfig
+
 FROM ruby:3.4.13-alpine3.23 AS pre-builder
 
 ARG NODE_VERSION="24.22.1"
@@ -71,9 +90,9 @@ RUN mkdir -p /app/log /app/vendor/db
 # Dependencies were installed above; skip vite_ruby's extra `pnpm install`
 RUN --mount=type=cache,target=/root/.cache/pnpm-store \
   if [ "$RAILS_ENV" = "production" ]; then \
-  SECRET_KEY_BASE=precompile_placeholder RAILS_LOG_TO_STDOUT=enabled VITE_RUBY_SKIP_ASSETS_PRECOMPILE_INSTALL=true \
+  SECRET_KEY_BASE_DUMMY=1 RAILS_LOG_TO_STDOUT=enabled VITE_RUBY_SKIP_ASSETS_PRECOMPILE_INSTALL=true \
   bundle exec rake assets:precompile \
-  && rm -rf spec tests node_modules tmp/cache app/javascript \
+  && rm -rf spec tests node_modules tmp/cache tmp/local_secret.txt app/javascript \
   && find public -name "*.map" -delete; \
   fi
 
@@ -107,12 +126,14 @@ ARG RAILS_ENV=production
 ENV RAILS_ENV ${RAILS_ENV}
 ENV BUNDLE_PATH="/gems"
 
+COPY --from=libvips /libvips/usr/local/ /usr/local/
+
 # apk upgrade picks up Alpine security fixes released after the base image
 RUN apk upgrade --no-cache && apk add --no-cache \
   openssl \
   tzdata \
   postgresql-client \
-  vips \
+  glib expat libjpeg-turbo libspng libwebp libwebpmux libwebpdemux tiff cgif libexif lcms2 libimagequant libhwy \
   libstdc++ \
   && gem install bundler -v "$BUNDLER_VERSION"
 
