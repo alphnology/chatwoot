@@ -602,6 +602,42 @@
           "ERROR_MESSAGE": "No pudimos guardar el canal de telegram"
         }
       },
+      "TELEGRAM_CALLS": {
+        "TITLE": "Llamadas de Telegram",
+        "DESC": "Las llamadas a tu número de Telegram suenan a los agentes de esta bandeja de entrada. Usa un número que sea solo para tu empresa: la bandeja mantiene abierta la sesión de su cuenta de Telegram.",
+        "NAME_LABEL": "Nombre de la bandeja de entrada",
+        "NAME_PLACEHOLDER": "Atención telefónica",
+        "PHONE_LABEL": "Número de teléfono de Telegram",
+        "PHONE_PLACEHOLDER": "+15550100123",
+        "PHONE_HELP": "Con el código de país. El número ya debe tener una cuenta de Telegram.",
+        "CONTINUE": "Continuar",
+        "ERROR": "No pudimos configurar este número de Telegram. Inténtalo de nuevo en un momento."
+      },
+      "TELEGRAM_LOGIN": {
+        "TITLE": "Inicia sesión en Telegram",
+        "ACCOUNT": "Número de Telegram: {phone}",
+        "SENDING": "Pidiendo a Telegram un código de inicio de sesión…",
+        "CHECKING": "Comprobando…",
+        "SLOW": "Está tardando más de lo habitual. Puedes seguir esperando o volver más tarde a la pestaña Llamadas de esta bandeja de entrada.",
+        "CODE_LABEL": "Código de inicio de sesión",
+        "CODE_HELP": "Telegram envió un código a la aplicación de Telegram de esta cuenta, o por SMS si la aplicación no está en uso.",
+        "PASSWORD_LABEL": "Contraseña de la verificación en dos pasos",
+        "PASSWORD_HELP": "Esta cuenta tiene verificación en dos pasos. Escribe la contraseña que creaste en Telegram. No se guarda.",
+        "SUBMIT": "Iniciar sesión",
+        "LOGGED_OUT": "Esta bandeja de entrada no tiene la sesión de Telegram iniciada, así que no puede recibir llamadas.",
+        "SEND_CODE": "Enviar un código",
+        "CODE_WAIT": "Puedes pedir un código nuevo en {time}.",
+        "OTHER_NUMBER": "Usar otro número",
+        "CONNECTED": "Sesión de Telegram iniciada",
+        "ERRORS": {
+          "INVALID_CODE": "El código no es correcto. Revísalo e inténtalo de nuevo.",
+          "INVALID_PASSWORD": "La contraseña no es correcta. Revísala e inténtalo de nuevo.",
+          "CODE_EXPIRED": "El código ha caducado. Pide uno nuevo.",
+          "RATE_LIMITED": "Telegram está limitando los inicios de sesión de este número. Inténtalo más tarde.",
+          "IDENTITY_MISMATCH": "Telegram inició sesión en una cuenta con otro número. Revisa el número de esta bandeja de entrada.",
+          "GENERIC": "No se completó el inicio de sesión. Pide un código nuevo."
+        }
+      },
       "AUTH": {
         "TITLE": "Elija un canal",
         "DESC": "Chatwoot soporta widgets de Live Chat, Facebook Messenger, perfiles de Twitter, WhatsApp, correos electrónicos, etc., como canales. Si quieres construir un canal personalizado, puedes crearlo usando el canal API. Para empezar, elige uno de los canales a continuación.",
@@ -639,6 +675,10 @@
           "TELEGRAM": {
             "TITLE": "Telegram",
             "DESCRIPTION": "Configure Telegram channel using Bot token"
+          },
+          "TELEGRAM_CALLS": {
+            "TITLE": "Llamadas de Telegram",
+            "DESCRIPTION": "Responde las llamadas a un número de Telegram"
           },
           "LINE": {
             "TITLE": "Line",
@@ -805,6 +845,17 @@
       "CALLS": "Llamadas"
     },
     "CALL_SETTINGS": {
+      "TELEGRAM": {
+        "TITLE": "Llamadas de Telegram",
+        "DESCRIPTION": "Las llamadas a una cuenta de Telegram suenan a los agentes de esta bandeja de entrada. Los agentes deben permitir el uso del micrófono.",
+        "CONNECT": "Conectar",
+        "CHANGE": "Cambiar número",
+        "DISCONNECT": "Desconectar",
+        "TAKE_INCOMING_HELP": "Desactívalo para rechazar las llamadas sin desconectar la cuenta.",
+        "HOURS_HELP": "Las llamadas fuera de este horario se rechazan y aparecen como perdidas.",
+        "RECORD_HELP": "Actívalo solo si quienes llaman aceptan que se les grabe: todas las llamadas se grabarán y se adjuntarán a la conversación.",
+        "DISCONNECT_HELP": "Al desconectar también se cierra la sesión de Telegram de esta bandeja de entrada."
+      },
       "SAVE": "Guardar cambios",
       "OPTIONAL": "(opcional)",
       "OFF": "Off",
@@ -1802,6 +1853,7 @@
       "SMS": "SMS",
       "EMAIL": "E-mail",
       "TELEGRAM": "Telegram",
+      "TELEGRAM_CALLS": "Llamadas de Telegram",
       "LINE": "Line",
       "API": "Canal API",
       "INSTAGRAM": "Instagram",

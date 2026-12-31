@@ -59,14 +59,8 @@ export const getVoiceCallProvider = inbox => {
   if (channelType === INBOX_TYPES.TWILIO) return VOICE_CALL_PROVIDERS.TWILIO;
   if (channelType === INBOX_TYPES.WHATSAPP)
     return VOICE_CALL_PROVIDERS.WHATSAPP;
-  // Telegram calls have a channel of their own, and also work in Telegram bot inboxes and in API inboxes
-  if (
-    [
-      INBOX_TYPES.TELEGRAM_ACCOUNT,
-      INBOX_TYPES.TELEGRAM,
-      INBOX_TYPES.API,
-    ].includes(channelType)
-  )
+  // Telegram calls have a channel of their own; bot inboxes don't take calls
+  if (channelType === INBOX_TYPES.TELEGRAM_ACCOUNT)
     return VOICE_CALL_PROVIDERS.TELEGRAM;
 
   return null;

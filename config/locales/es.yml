@@ -99,6 +99,26 @@ es:
     sessions:
       cannot_revoke_current: No puede revocar la sesión actual.
   errors:
+    # [ALPHNOLOGY] errors of Telegram calls through the voice gateway
+    telegram_calls:
+      unsupported_inbox: 'Las llamadas de Telegram no están disponibles en esta bandeja de entrada'
+      gateway_unreachable: 'No se puede contactar con la pasarela de voz. Inténtalo de nuevo en un momento.'
+      https_needed: 'Esta dirección está en internet, así que debe empezar por https://. De lo contrario, otros podrían leer el token y los códigos de inicio de sesión.'
+      wrong_token: 'La pasarela de voz respondió, pero no acepta este token. Pega su token de nuevo.'
+      missing_capabilities: 'La pasarela de voz respondió, pero tiene desactivadas estas partes: %{names}'
+      invalid_address: 'Escribe direcciones que empiecen por http:// o https://'
+      invalid_number: 'debe tener el código de país, por ejemplo +15550100123'
+      number_in_use: 'ya lo usa otra bandeja de entrada'
+      code_too_soon: 'Los códigos de Telegram se pueden pedir una vez cada 5 minutos. Inténtalo de nuevo en un momento.'
+      no_login: 'Pide primero un código nuevo'
+      not_available: 'Las llamadas de Telegram no están activadas en esta cuenta'
+      unknown_contact: 'Solo conocemos los contactos de Telegram que han llamado o escrito antes'
+      outgoing_unsupported: 'La pasarela de voz no tiene activadas las llamadas a contactos'
+      too_many_calls: 'Este número de Telegram llegó por ahora a su límite de llamadas salientes. Inténtalo más tarde.'
+      contact_unknown: 'Telegram aún no permite que este número le llame. El contacto puede llamar primero.'
+      contact_not_allowed: 'Su configuración de privacidad de Telegram no permite esta llamada'
+      rate_limited: 'Telegram no permite más llamadas desde este número por ahora. Inténtalo más tarde.'
+      messages_unsupported: 'Esta bandeja de entrada solo recibe llamadas, así que el mensaje no se envió'
     agents:
       shared_name_update: 'This agent belongs to multiple accounts. Their name can only be changed from their profile.'
     installation_config:
@@ -430,6 +450,7 @@ es:
         unknown_caller: 'Unknown caller'
         twilio: 'Llamada de voz'
         whatsapp: 'Llamada de WhatsApp'
+        telegram: 'Llamada de Telegram'
       delivery_status:
         error_code: 'Código de error: %{error_code}'
     activity:
