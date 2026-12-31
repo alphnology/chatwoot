@@ -3,6 +3,7 @@ import { computed } from 'vue';
 import { useStore } from 'dashboard/composables/store';
 import { useI18n } from 'vue-i18n';
 import {
+  canPlaceCalls,
   getVoiceCallProvider,
   VOICE_CALL_PROVIDERS,
 } from 'dashboard/helper/inbox';
@@ -41,7 +42,7 @@ const { isCloudFeatureEnabled } = useAccount();
 const voiceCallProvider = computed(() => getVoiceCallProvider(props.inbox));
 const isVoiceCallInbox = computed(
   () =>
-    voiceCallProvider.value !== null &&
+    canPlaceCalls(props.inbox) &&
     isCloudFeatureEnabled(FEATURE_FLAGS.CHANNEL_VOICE)
 );
 const isAnonymousCaller = computed(() => !!props.chat.anonymous_caller);

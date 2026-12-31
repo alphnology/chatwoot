@@ -28,7 +28,7 @@ class Calling::WhatsappRingRecipients
   delegate :account, :inbox, to: :conversation
 
   def channel
-    inbox.channel
+    inbox.call_settings
   end
 
   # Inbox members, administrators and members of the conversation's team: who ConversationPolicy can let in

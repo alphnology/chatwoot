@@ -44,7 +44,7 @@ class Calling::WhatsappRingService
   private
 
   def channel
-    call.inbox.channel
+    call.inbox.call_settings
   end
 
   def build_plan(recipients)
@@ -90,7 +90,7 @@ class Calling::WhatsappRingService
     end
   end
 
-  # Recorded first, so no agent can claim the call any more, then rejected at Meta so the caller stops waiting
+  # Recorded first, so no agent can claim the call any more, then rejected at the provider so the caller stops waiting
   def end_unanswered(end_reason)
     ended = call.with_lock do
       next false unless call.status == 'ringing' && call.accepted_by_agent_id.blank?
@@ -99,16 +99,16 @@ class Calling::WhatsappRingService
     end
     return unless ended
 
-    reject_at_meta
+    reject_at_provider
     call.sync_message!
     broadcaster.ended
     Calling::WhatsappMissedCallReplyService.new(call: call).perform
   end
 
-  def reject_at_meta
-    Calling::WhatsappGraph.new(channel).reject(call.provider_call_id)
-  rescue Calling::WhatsappGraph::Error => e
-    Rails.logger.warn("[WHATSAPP CALL] reject of #{call.provider_call_id} failed: #{e.message}")
+  def reject_at_provider
+    call.provider_client.reject(call.provider_call_id)
+  rescue Calling::ProviderError => e
+    Rails.logger.warn("[CALL] reject of #{call.provider_call_id} failed: #{e.message}")
   end
 
   def broadcaster

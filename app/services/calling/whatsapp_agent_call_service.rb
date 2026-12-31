@@ -11,9 +11,9 @@ class Calling::WhatsappAgentCallService
   def accept(sdp_answer)
     claim!
     begin
-      graph.pre_accept(call.provider_call_id, sdp_answer)
-      graph.accept(call.provider_call_id, sdp_answer)
-    rescue Calling::WhatsappGraph::Error
+      provider_client.pre_accept(call.provider_call_id, sdp_answer)
+      provider_client.accept(call.provider_call_id, sdp_answer)
+    rescue Calling::ProviderError
       release_claim
       raise
     end
@@ -25,8 +25,8 @@ class Calling::WhatsappAgentCallService
   def reject
     claim!
     begin
-      graph.reject(call.provider_call_id)
-    rescue Calling::WhatsappGraph::Error
+      provider_client.reject(call.provider_call_id)
+    rescue Calling::ProviderError
       release_claim
       raise
     end
@@ -50,7 +50,7 @@ class Calling::WhatsappAgentCallService
     return unless call.active?
     raise NotActionable, I18n.t('errors.voice.cannot_end_call') unless call.accepted_by_agent_id == user.id
 
-    graph.terminate(call.provider_call_id)
+    provider_client.terminate(call.provider_call_id)
     transition!(**end_changes)
     broadcaster.ended
   end
@@ -98,8 +98,8 @@ class Calling::WhatsappAgentCallService
     call.sync_message!
   end
 
-  def graph
-    @graph ||= Calling::WhatsappGraph.new(call.inbox.channel)
+  def provider_client
+    @provider_client ||= call.provider_client
   end
 
   def broadcaster

@@ -49,6 +49,7 @@ class Inbox < ApplicationRecord
   include InboxBotStatus
   include InboxCsat
   include InboxPortalPasswordProtection
+  include Calling::InboxCalls
 
   # Not allowing characters:
   validates :name, presence: true

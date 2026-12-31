@@ -142,7 +142,7 @@ describe('rejectIncomingCall', () => {
   it('rejects a ringing WhatsApp call', async () => {
     await useCallActions().rejectIncomingCall('wacid.1');
 
-    expect(mocks.rejectIncomingCall).toHaveBeenCalledWith(7);
+    expect(mocks.rejectIncomingCall).toHaveBeenCalledWith(7, 'whatsapp');
     expect(callsStore.calls).toHaveLength(0);
   });
 });

@@ -28,6 +28,7 @@ import BandwidthConfiguration from './settingsPage/BandwidthConfiguration.vue';
 import InboxReconnectionRequired from './components/InboxReconnectionRequired.vue';
 import VoiceConfigurationPage from './settingsPage/VoiceConfigurationPage.vue';
 import WhatsappCallingPage from './settingsPage/WhatsappCallingPage.vue';
+import TelegramCallingPage from './settingsPage/TelegramCallingPage.vue';
 import CustomerSatisfactionPage from './settingsPage/CustomerSatisfactionPage.vue';
 import CollaboratorsPage from './settingsPage/CollaboratorsPage.vue';
 import BotConfiguration from './components/BotConfiguration.vue';
@@ -67,6 +68,7 @@ export default {
     InboxReconnectionRequired,
     VoiceConfigurationPage,
     WhatsappCallingPage,
+    TelegramCallingPage,
     CustomerSatisfactionPage,
     FacebookReauthorize,
     GreetingsEditor,
@@ -314,6 +316,22 @@ export default {
           ...visibleToAllChannelTabs,
           {
             key: 'calls-configuration',
+            name: this.$t('INBOX_MGMT.TABS.CALLS'),
+          },
+        ];
+      }
+
+      if (
+        this.inbox.telegram_calling_available &&
+        this.isFeatureEnabledonAccount(
+          this.accountId,
+          FEATURE_FLAGS.CHANNEL_VOICE
+        )
+      ) {
+        visibleToAllChannelTabs = [
+          ...visibleToAllChannelTabs,
+          {
+            key: 'telegram-calls',
             name: this.$t('INBOX_MGMT.TABS.CALLS'),
           },
         ];
@@ -1510,6 +1528,14 @@ export default {
           class="mx-6 max-w-4xl"
         >
           <WhatsappCallingPage
+            :inbox="inbox"
+            @open-business-hours="
+              onTabChange(tabs.findIndex(tab => tab.key === 'business-hours'))
+            "
+          />
+        </div>
+        <div v-if="selectedTabKey === 'telegram-calls'" class="mx-6 max-w-4xl">
+          <TelegramCallingPage
             :inbox="inbox"
             @open-business-hours="
               onTabChange(tabs.findIndex(tab => tab.key === 'business-hours'))

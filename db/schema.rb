@@ -340,6 +340,23 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_30_202707) do
     t.index ["monitor_id"], name: "index_automation_rules_on_monitor_id"
   end
 
+  create_table "calling_telegram_connections", force: :cascade do |t|
+    t.bigint "account_id", null: false
+    t.bigint "inbox_id", null: false
+    t.string "gateway_account_id", null: false
+    t.string "gateway_account_name"
+    t.text "api_token", null: false
+    t.string "webhook_id", null: false
+    t.text "webhook_secret", null: false
+    t.jsonb "provider_config", default: {}, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["account_id"], name: "index_calling_telegram_connections_on_account_id"
+    t.index ["gateway_account_id"], name: "index_calling_telegram_connections_on_gateway_account_id", unique: true
+    t.index ["inbox_id"], name: "index_calling_telegram_connections_on_inbox_id", unique: true
+    t.index ["webhook_id"], name: "index_calling_telegram_connections_on_webhook_id", unique: true
+  end
+
   create_table "calls", force: :cascade do |t|
     t.bigint "account_id", null: false
     t.bigint "inbox_id", null: false

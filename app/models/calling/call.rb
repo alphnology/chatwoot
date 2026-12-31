@@ -45,7 +45,7 @@ class Calling::Call < ApplicationRecord
   # A business-initiated call is recorded before Meta returns its call id, under this placeholder id
   PENDING_PROVIDER_CALL_ID_PREFIX = 'pending.'.freeze
 
-  enum :provider, { twilio: 0, whatsapp: 1 }
+  enum :provider, { twilio: 0, whatsapp: 1, telegram: 2 }
   enum :direction, { incoming: 0, outgoing: 1 }
 
   belongs_to :account
@@ -120,6 +120,16 @@ class Calling::Call < ApplicationRecord
   # Whether the agent's browser records this call: the inbox setting when the call was created
   def recording_enabled?
     meta&.dig('recording_enabled') == true
+  end
+
+  # Whether the voice gateway records this Telegram call: the inbox setting when the call was created
+  def recorded_by_gateway?
+    meta&.dig('gateway_recording') == true
+  end
+
+  # What rejects and hangs up this call
+  def provider_client
+    telegram? ? inbox.telegram_calling_connection.gateway : Calling::WhatsappGraph.new(inbox.channel)
   end
 
   def recording_url

@@ -1,6 +1,8 @@
 import { readonly, ref } from 'vue';
 import Cookies from 'js-cookie';
 import WhatsappCallsAPI from 'dashboard/api/channel/whatsapp/whatsappCallsAPI';
+import TelegramCallsAPI from 'dashboard/api/channel/telegram/telegramCallsAPI';
+import { VOICE_CALL_PROVIDERS } from 'dashboard/helper/inbox';
 import { remuxWebmToOgg } from 'dashboard/components/widgets/WootWriter/utils/webmOpusToOgg';
 import { VOICE_CALL_OUTBOUND_INIT_STATUS } from 'dashboard/components-next/message/constants';
 
@@ -16,6 +18,12 @@ let mediaRecorder = null;
 let recorderChunks = [];
 let audioContext = null;
 let activeCallId = null;
+// Telegram calls share this session: only their API and who makes the WebRTC offer differ
+let activeProvider = VOICE_CALL_PROVIDERS.WHATSAPP;
+const callsAPI = provider =>
+  provider === VOICE_CALL_PROVIDERS.TELEGRAM
+    ? TelegramCallsAPI
+    : WhatsappCallsAPI;
 // voice_call.outbound_connected (the sole source of the outbound SDP answer) is
 // broadcast account-wide and can arrive before the /initiate response sets
 // activeCallId in this tab. Until we know our own call id we can't tell our
@@ -186,6 +194,7 @@ const cleanup = () => {
   recorderChunks = [];
   audioContext = null;
   activeCallId = null;
+  activeProvider = VOICE_CALL_PROVIDERS.WHATSAPP;
   pendingOutboundAnswers.clear();
   recorderArmed = false;
 };
@@ -274,13 +283,17 @@ const getDeviseAuthHeaders = () => {
   }
 };
 
-const beaconTerminate = callId => {
+const beaconTerminate = (callId, provider) => {
   if (!callId) return;
   const accountId = window.location.pathname.split('/')[3];
   if (!accountId) return;
   const headers = getDeviseAuthHeaders();
   if (!headers) return;
-  const url = `/api/v1/accounts/${accountId}/whatsapp_calls/${callId}/terminate`;
+  const resource =
+    provider === VOICE_CALL_PROVIDERS.TELEGRAM
+      ? 'telegram_calls'
+      : 'whatsapp_calls';
+  const url = `/api/v1/accounts/${accountId}/${resource}/${callId}/terminate`;
   // fetch+keepalive (instead of navigator.sendBeacon) so we can attach auth
   // headers — without them devise-token-auth 401s and the call stays open on
   // Meta until its carrier-side timeout (~60s).
@@ -350,10 +363,12 @@ export function useWhatsappCallSession() {
     return pc.localDescription.sdp;
   };
 
-  const prepareOutboundOffer = async () => {
+  const prepareOutboundOffer = async (
+    iceServers = DEFAULT_OUTBOUND_ICE_SERVERS
+  ) => {
     cleanup();
     localStream = await navigator.mediaDevices.getUserMedia({ audio: true });
-    buildPeerConnection(DEFAULT_OUTBOUND_ICE_SERVERS);
+    buildPeerConnection(iceServers);
     localStream.getTracks().forEach(t => pc.addTrack(t, localStream));
     const offer = await pc.createOffer();
     await pc.setLocalDescription(offer);
@@ -361,12 +376,36 @@ export function useWhatsappCallSession() {
     return pc.localDescription.sdp;
   };
 
+  // Here the browser offers and the voice gateway answers. The gateway is reached at its own address, so no
+  // STUN server is needed, and it records the call itself when the inbox does.
+  const acceptTelegramCall = async callId => {
+    try {
+      const sdpOffer = await prepareOutboundOffer([]);
+      activeCallId = callId;
+      activeProvider = VOICE_CALL_PROVIDERS.TELEGRAM;
+      callRecordingEnabled = false;
+      const { sdp_answer: sdp } = await TelegramCallsAPI.accept(
+        callId,
+        sdpOffer
+      );
+      await pc.setRemoteDescription({ type: 'answer', sdp });
+    } catch (e) {
+      cleanup();
+      throw e;
+    }
+  };
+
   const acceptIncomingCall = async ({
     callId,
+    provider,
     sdpOffer,
     iceServers,
     recordingEnabled,
   }) => {
+    if (provider === VOICE_CALL_PROVIDERS.TELEGRAM) {
+      await acceptTelegramCall(callId);
+      return;
+    }
     // The store may not have sdpOffer yet (the cable broadcast can race the
     // click). Fall back to GET /whatsapp_calls/:id which exposes it.
     let offer = sdpOffer;
@@ -410,9 +449,9 @@ export function useWhatsappCallSession() {
     }
   };
 
-  const rejectIncomingCall = async callId => {
+  const rejectIncomingCall = async (callId, provider) => {
     try {
-      await WhatsappCallsAPI.reject(callId);
+      await callsAPI(provider).reject(callId);
     } finally {
       cleanup();
     }
@@ -475,8 +514,12 @@ export function useWhatsappCallSession() {
   // `activeCallId` may be null after a prior accept attempt's cleanup() — but
   // the call still exists on Meta and must still be terminated. Falling back
   // to the override means hangup is robust to a wiped local session.
-  const endActiveCall = async (callIdOverride = null) => {
+  const endActiveCall = async (
+    callIdOverride = null,
+    providerOverride = null
+  ) => {
     const callId = activeCallId || callIdOverride;
+    const provider = activeCallId ? activeProvider : providerOverride;
     if (!callId) {
       cleanup();
       return;
@@ -485,7 +528,9 @@ export function useWhatsappCallSession() {
       // Terminate on Meta first so the contact is disconnected immediately. The
       // recording upload below can be slow on long calls or poor networks, and
       // the peer connection / mic must not stay live for the contact during it.
-      await WhatsappCallsAPI.terminate(callId).catch(() => {});
+      await callsAPI(provider)
+        .terminate(callId)
+        .catch(() => {});
       await stopRecorderAndUpload(callId);
     } finally {
       cleanup();
@@ -596,5 +641,5 @@ export const sendWhatsappTerminateBeacon = () => {
   // fine — Meta gets exactly one terminate either way, and we avoid leaving
   // the call ringing on Meta until its carrier-side timeout.
   if (!activeCallId) return;
-  beaconTerminate(activeCallId);
+  beaconTerminate(activeCallId, activeProvider);
 };

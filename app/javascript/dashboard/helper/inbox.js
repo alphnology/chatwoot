@@ -37,7 +37,14 @@ export const CHANNEL_TYPES = {
 export const VOICE_CALL_PROVIDERS = {
   TWILIO: 'twilio',
   WHATSAPP: 'whatsapp',
+  TELEGRAM: 'telegram',
 };
+
+// Calls whose audio is a WebRTC connection of this browser (useWhatsappCallSession), unlike Twilio's client
+export const isWebrtcCallProvider = provider =>
+  [VOICE_CALL_PROVIDERS.WHATSAPP, VOICE_CALL_PROVIDERS.TELEGRAM].includes(
+    provider
+  );
 
 export const getVoiceCallProvider = inbox => {
   if (!inbox) return null;
@@ -51,11 +58,19 @@ export const getVoiceCallProvider = inbox => {
   if (channelType === INBOX_TYPES.TWILIO) return VOICE_CALL_PROVIDERS.TWILIO;
   if (channelType === INBOX_TYPES.WHATSAPP)
     return VOICE_CALL_PROVIDERS.WHATSAPP;
+  // Telegram calls work in Telegram bot inboxes and in API inboxes
+  if ([INBOX_TYPES.TELEGRAM, INBOX_TYPES.API].includes(channelType))
+    return VOICE_CALL_PROVIDERS.TELEGRAM;
 
   return null;
 };
 
 export const isVoiceCallEnabled = inbox => getVoiceCallProvider(inbox) !== null;
+
+// Telegram inboxes only receive calls
+export const canPlaceCalls = inbox =>
+  isVoiceCallEnabled(inbox) &&
+  getVoiceCallProvider(inbox) !== VOICE_CALL_PROVIDERS.TELEGRAM;
 
 // Combined channel + voice-wave badge glyph per voice-call provider.
 export const VOICE_CALL_ICONS = {
@@ -72,6 +87,7 @@ export const TWILIO_CHANNEL_MEDIUM = {
 };
 
 export const getInboxVoiceIcon = (channelType, medium) => {
+  if (channelType === INBOX_TYPES.TELEGRAM) return 'i-woot-telegram';
   const isWhatsapp =
     channelType === INBOX_TYPES.WHATSAPP ||
     (channelType === INBOX_TYPES.TWILIO &&

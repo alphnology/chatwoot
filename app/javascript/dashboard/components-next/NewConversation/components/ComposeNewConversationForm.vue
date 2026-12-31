@@ -2,7 +2,11 @@
 import { ref, computed, provide } from 'vue';
 import { useVuelidate } from '@vuelidate/core';
 import { required, requiredIf } from '@vuelidate/validators';
-import { INBOX_TYPES, isVoiceCallEnabled } from 'dashboard/helper/inbox';
+import {
+  INBOX_TYPES,
+  VOICE_CALL_PROVIDERS,
+  getVoiceCallProvider,
+} from 'dashboard/helper/inbox';
 import {
   appendSignature,
   removeSignature,
@@ -108,7 +112,11 @@ const attachmentChannel = computed(() =>
 );
 provide('attachmentChannel', attachmentChannel);
 
-const voiceCallEnabled = computed(() => isVoiceCallEnabled(props.targetInbox));
+const voiceCallEnabled = computed(() =>
+  [VOICE_CALL_PROVIDERS.TWILIO, VOICE_CALL_PROVIDERS.WHATSAPP].includes(
+    getVoiceCallProvider(props.targetInbox)
+  )
+);
 
 const effectiveChannelType = computed(() =>
   getEffectiveChannelType(inboxChannelType.value, inboxMedium.value)

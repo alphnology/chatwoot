@@ -3,6 +3,7 @@ import { useStore } from 'vuex';
 import { useI18n } from 'vue-i18n';
 import VoiceAPI from 'dashboard/api/channel/voice/voiceAPIClient';
 import WhatsappCallsAPI from 'dashboard/api/channel/whatsapp/whatsappCallsAPI';
+import TelegramCallsAPI from 'dashboard/api/channel/telegram/telegramCallsAPI';
 import TwilioVoiceClient from 'dashboard/api/channel/voice/twilioVoiceClient';
 import { useCallsStore } from 'dashboard/stores/calls';
 import { useAlert } from 'dashboard/composables';
@@ -20,7 +21,10 @@ import {
   clearLocalCall,
   isLocalCall,
 } from 'dashboard/helper/voice';
-import { VOICE_CALL_PROVIDERS } from 'dashboard/helper/inbox';
+import {
+  VOICE_CALL_PROVIDERS,
+  isWebrtcCallProvider,
+} from 'dashboard/helper/inbox';
 import {
   CONTENT_TYPES,
   VOICE_CALL_DIRECTION,
@@ -28,7 +32,8 @@ import {
 } from 'dashboard/components-next/message/constants';
 import Timer from 'dashboard/helper/Timer';
 
-const isWhatsappCall = call => call?.provider === VOICE_CALL_PROVIDERS.WHATSAPP;
+// WhatsApp and Telegram calls, whose audio is this browser's own WebRTC connection
+const isWebrtcCall = call => isWebrtcCallProvider(call?.provider);
 
 // Globals attached once across all useCallSession() consumers — bubbles in a
 // long thread call this composable many times, and a per-instance Timer +
@@ -91,10 +96,10 @@ const buildCallActions = ({ callsStore, whatsappSession, t }) => {
 
   const endCall = async ({ conversationId, inboxId, callSid }) => {
     const call = findCall(callSid);
-    if (isWhatsappCall(call)) {
+    if (isWebrtcCall(call)) {
       // Pass call.callId so a wiped module state (e.g. a prior accept attempt
       // tore down the WebRTC session) doesn't stop us hitting /terminate.
-      await whatsappSession.endActiveCall(call?.callId);
+      await whatsappSession.endActiveCall(call?.callId, call?.provider);
       globalDurationTimer?.stop();
       callsStore.clearActiveCall();
       return;
@@ -125,16 +130,17 @@ const buildCallActions = ({ callsStore, whatsappSession, t }) => {
     // auto-joins them), so don't short-circuit those.
     if (
       call?.callDirection === VOICE_CALL_DIRECTION.OUTBOUND &&
-      isWhatsappCall(call)
+      isWebrtcCall(call)
     ) {
       return null;
     }
 
     globalIsJoining.value = true;
     try {
-      if (isWhatsappCall(call)) {
+      if (isWebrtcCall(call)) {
         await whatsappSession.acceptIncomingCall({
           callId: call.callId,
+          provider: call.provider,
           sdpOffer: call.sdpOffer,
           iceServers: call.iceServers,
           recordingEnabled: call.recordingEnabled,
@@ -175,14 +181,14 @@ const buildCallActions = ({ callsStore, whatsappSession, t }) => {
       return { conferenceSid: joinResponse?.conference_sid };
     } catch (error) {
       useAlert(error?.response?.data?.error || t('CONTACT_PANEL.CALL_FAILED'));
-      if (!isWhatsappCall(call)) clearLocalCall(callSid);
+      if (!isWebrtcCall(call)) clearLocalCall(callSid);
       // 409 = the call already ended before accept landed (e.g. caller hung up mid-ring).
       // 401 = the agent lost access to the conversation while the call rang for them.
       if ([401, 409].includes(error?.response?.status)) {
         TwilioVoiceClient.endClientCall();
         markCallDismissed(callSid);
         callsStore.dismissCall(callSid);
-      } else if (!isWhatsappCall(call)) {
+      } else if (!isWebrtcCall(call)) {
         // Tear down the Twilio Device on any other join error so a retry
         // starts from a clean state — joinClientCall can leave the device
         // half-initialized after a network blip.
@@ -208,13 +214,13 @@ const buildCallActions = ({ callsStore, whatsappSession, t }) => {
 
     const call = findCall(callSid);
     try {
-      if (isWhatsappCall(call) && call?.callId) {
+      if (isWebrtcCall(call) && call?.callId) {
         if (call.callDirection === VOICE_CALL_DIRECTION.OUTBOUND) {
           // Outbound calls that are still ringing must be terminated, not
           // rejected (reject is the inbound-side verb on Meta's API).
-          await whatsappSession.endActiveCall(call.callId);
+          await whatsappSession.endActiveCall(call.callId, call.provider);
         } else {
-          await whatsappSession.rejectIncomingCall(call.callId);
+          await whatsappSession.rejectIncomingCall(call.callId, call.provider);
         }
       } else if (call?.inboxId && call?.conversationId) {
         // Twilio incoming reject: agent hasn't joined the Device yet, so
@@ -236,14 +242,17 @@ const buildCallActions = ({ callsStore, whatsappSession, t }) => {
 
   // An inbound call is dismissed on the server first, which closes this agent's other
   // tabs while the call keeps ringing everyone else; a failed request keeps the card for a retry
-  const dismissRing = call =>
-    isWhatsappCall(call)
-      ? WhatsappCallsAPI.dismiss(call.callId)
-      : VoiceAPI.dismissRing({
-          inboxId: call.inboxId,
-          conversationId: call.conversationId,
-          callSid: call.callSid,
-        });
+  const dismissRing = call => {
+    if (call.provider === VOICE_CALL_PROVIDERS.TELEGRAM)
+      return TelegramCallsAPI.dismiss(call.callId);
+    if (call.provider === VOICE_CALL_PROVIDERS.WHATSAPP)
+      return WhatsappCallsAPI.dismiss(call.callId);
+    return VoiceAPI.dismissRing({
+      inboxId: call.inboxId,
+      conversationId: call.conversationId,
+      callSid: call.callSid,
+    });
+  };
 
   const dismissCall = async callSid => {
     const call = findCall(callSid);
@@ -267,14 +276,14 @@ const buildCallActions = ({ callsStore, whatsappSession, t }) => {
   // Mute holds the caller: they hear hold music while the agent still hears them
   const holdCall = async ({ conversationId, inboxId, callSid, hold }) => {
     try {
-      if (isWhatsappCall(findCall(callSid))) {
+      if (isWebrtcCall(findCall(callSid))) {
         await setWhatsappCallOnHold(hold);
       } else {
         await VoiceAPI.setHold({ inboxId, conversationId, callSid, hold });
       }
       // The mic now belongs to whichever call is active, so a late reply for an ended call leaves it alone
       if (callsStore.activeCall?.callSid !== callSid) return;
-      if (!isWhatsappCall(callsStore.activeCall)) {
+      if (!isWebrtcCall(callsStore.activeCall)) {
         TwilioVoiceClient.setMuted(hold);
       }
       callsStore.setCallOnHold(callSid, hold);

@@ -10,6 +10,9 @@ class Api::V1::Accounts::Calling::InboxSettingsController < Api::V1::Accounts::C
     'call_cooldown_seconds' => ::Calling::WhatsappChannelSettings::CALL_COOLDOWN_SECONDS_RANGE
   }.freeze
 
+  # Settings a Telegram connection keeps the way a WhatsApp channel does
+  SHARED_ACTIONS = %w[set_inbound_calls set_call_recording call_routing].freeze
+
   before_action :ensure_voice_feature_enabled, except: [:disable_whatsapp_calling]
 
   rescue_from InvalidSetting, ::Calling::CallHours::InvalidSchedule, with: :render_invalid_setting
@@ -54,20 +57,21 @@ class Api::V1::Accounts::Calling::InboxSettingsController < Api::V1::Accounts::C
     changes = call_routing_changes
     hours_applied = channel.business_hours_calls_enabled?
     channel.provider_config = channel.provider_config.merge(changes)
-    # Meta first, so hours it rejects never show as applied
-    ::Calling::CallHours.new(@inbox).apply! if channel.business_hours_calls_enabled? != hours_applied && channel.voice_enabled?
+    # Meta first, so hours it rejects never show as applied; Telegram calls are checked against them as they arrive
+    apply_whatsapp_hours = @inbox.whatsapp? && channel.voice_enabled? && channel.business_hours_calls_enabled? != hours_applied
+    ::Calling::CallHours.new(@inbox).apply! if apply_whatsapp_hours
     channel.save!(validate: false)
     render_inbox
   end
 
   private
 
-  def policy_action
-    action_name == 'call_routing' ? :update? : super
+  def ensure_calling_supported
+    super unless @inbox.telegram_calling_connection.present? && SHARED_ACTIONS.include?(action_name)
   end
 
-  def render_inbox
-    render 'api/v1/accounts/inboxes/show'
+  def policy_action
+    action_name == 'call_routing' ? :update? : super
   end
 
   # Only JSON booleans are documented

@@ -5,7 +5,10 @@ import {
   VOICE_CALL_DIRECTION,
   VOICE_CALL_STATUS,
 } from 'dashboard/components-next/message/constants';
-import { VOICE_CALL_PROVIDERS } from 'dashboard/helper/inbox';
+import {
+  VOICE_CALL_PROVIDERS,
+  isWebrtcCallProvider,
+} from 'dashboard/helper/inbox';
 import Avatar from 'dashboard/components-next/avatar/Avatar.vue';
 import NextButton from 'dashboard/components-next/button/Button.vue';
 import Icon from 'dashboard/components-next/icon/Icon.vue';
@@ -87,9 +90,7 @@ const isOutgoing = computed(
   () => props.state === VOICE_CALL_DIRECTION.OUTGOING
 );
 
-const isWhatsapp = computed(
-  () => props.call?.provider === VOICE_CALL_PROVIDERS.WHATSAPP
-);
+const isWebrtcCall = computed(() => isWebrtcCallProvider(props.call?.provider));
 // A muted call plays hold music to the caller, who the agent still hears
 const isOnHold = computed(() => isOngoing.value && !!props.call?.onHold);
 // A Twilio caller can be held only once connected; an outbound call still rings before that
@@ -97,7 +98,7 @@ const canMute = computed(
   () =>
     isOngoing.value &&
     props.showMute &&
-    (isWhatsapp.value || props.call?.status === VOICE_CALL_STATUS.IN_PROGRESS)
+    (isWebrtcCall.value || props.call?.status === VOICE_CALL_STATUS.IN_PROGRESS)
 );
 
 const statusIcon = computed(() => {
@@ -122,8 +123,12 @@ const statusColorClass = computed(() =>
   isOnHold.value ? 'text-n-amber-11' : 'text-n-teal-9'
 );
 
-const channelIcon = computed(() =>
-  isWhatsapp.value ? 'i-ri-whatsapp-fill' : 'i-ph-phone-bold'
+const CHANNEL_ICONS = {
+  [VOICE_CALL_PROVIDERS.WHATSAPP]: 'i-ri-whatsapp-fill',
+  [VOICE_CALL_PROVIDERS.TELEGRAM]: 'i-ri-telegram-fill',
+};
+const channelIcon = computed(
+  () => CHANNEL_ICONS[props.call?.provider] || 'i-ph-phone-bold'
 );
 </script>
 

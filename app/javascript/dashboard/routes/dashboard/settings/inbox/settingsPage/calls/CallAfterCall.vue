@@ -12,6 +12,15 @@ const props = defineProps({
     type: Number,
     default: null,
   },
+  // Replaces the help line of the recording switch
+  recordHelp: {
+    type: String,
+    default: '',
+  },
+  hideTranscription: {
+    type: Boolean,
+    default: false,
+  },
 });
 
 const callCooldownSeconds = defineModel('callCooldownSeconds', {
@@ -60,9 +69,10 @@ watch(recordingEnabled, recording => {
       <CallSettingsOption
         v-model="recordingEnabled"
         :label="label('RECORD')"
-        :help="label('RECORD_HELP')"
+        :help="recordHelp || label('RECORD_HELP')"
       />
       <CallSettingsOption
+        v-if="!hideTranscription"
         :model-value="recordingEnabled && transcriptionEnabled"
         :disabled="!recordingEnabled"
         :label="label('TRANSCRIBE')"

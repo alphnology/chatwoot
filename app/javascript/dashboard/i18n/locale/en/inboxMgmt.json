@@ -817,6 +817,19 @@
       "CALLS": "Calls"
     },
     "CALL_SETTINGS": {
+      "TELEGRAM": {
+        "TITLE": "Telegram calls",
+        "DESCRIPTION": "Calls to a Telegram account ring the agents of this inbox. Agents need microphone access.",
+        "TOKEN": "Voice gateway token",
+        "TOKEN_HELP": "An access token of the voice gateway your Telegram account is connected to.",
+        "ACCOUNT": "Telegram account",
+        "CONNECT": "Connect",
+        "CHANGE": "Change connection",
+        "DISCONNECT": "Disconnect",
+        "TAKE_INCOMING_HELP": "Turn off to decline calls without disconnecting the account.",
+        "HOURS_HELP": "Calls outside these hours are declined and shown as missed.",
+        "RECORD_HELP": "Turn on only if callers agree to be recorded: every call is then recorded and attached to the conversation."
+      },
       "SAVE": "Save changes",
       "OPTIONAL": "(optional)",
       "OFF": "Off",
