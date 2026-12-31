@@ -45,7 +45,7 @@ class Calling::Call < ApplicationRecord
   # A business-initiated call is recorded before Meta returns its call id, under this placeholder id
   PENDING_PROVIDER_CALL_ID_PREFIX = 'pending.'.freeze
 
-  enum :provider, { twilio: 0, whatsapp: 1 }
+  enum :provider, { twilio: 0, whatsapp: 1, telegram: 2 }
   enum :direction, { incoming: 0, outgoing: 1 }
 
   belongs_to :account
@@ -62,7 +62,11 @@ class Calling::Call < ApplicationRecord
   validates :direction, presence: true
   validates :status, inclusion: { in: STATUSES }
 
+  after_commit :assign_conversation, on: %i[create update], if: :saved_change_to_status?
+
   scope :ringing, -> { where(status: 'ringing') }
+  # Bounded, so a call whose end was never reported doesn't count as ringing forever
+  scope :ringing_now, -> { incoming.ringing.where(created_at: Calling::WhatsappRingService::MAX_RING_DURATION.ago..) }
   scope :active, -> { where(status: ACTIVE_STATUSES) }
   scope :latest_first, -> { order(created_at: :desc) }
 
@@ -122,6 +126,16 @@ class Calling::Call < ApplicationRecord
     meta&.dig('recording_enabled') == true
   end
 
+  # Whether the voice gateway records this Telegram call: the inbox setting when the call was created
+  def recorded_by_gateway?
+    meta&.dig('gateway_recording') == true
+  end
+
+  # What rejects and hangs up this call
+  def provider_client
+    telegram? ? inbox.telegram_calling_connection.gateway : Calling::WhatsappGraph.new(inbox.channel)
+  end
+
   def recording_url
     recording.attached? ? url_for(recording) : nil
   end
@@ -154,5 +168,22 @@ class Calling::Call < ApplicationRecord
       'duration_seconds' => duration_seconds
     ).merge(data_changes.stringify_keys)
     message.update!(content_attributes: message.content_attributes.merge('data' => data))
+  end
+
+  private
+
+  # An unassigned conversation goes to the agent who answers. Unanswered, it is assigned like any new one, so
+  # somebody follows up. The call itself must go on when this fails.
+  def assign_conversation
+    return unless incoming? && status.in?(%w[in-progress no-answer failed rejected])
+
+    conversation.call_ringing = false
+    conversation.reload
+    return conversation.auto_assign_after_call unless status == 'in-progress'
+
+    # Also takes the conversation over from a bot
+    Conversations::AssignmentService.new(conversation: conversation, assignee_id: accepted_by_agent_id).perform if conversation.assignee_id.blank?
+  rescue ActiveRecord::ActiveRecordError => e
+    Rails.logger.error("[CALL] the conversation of call #{id} was not assigned: #{e.message}")
   end
 end

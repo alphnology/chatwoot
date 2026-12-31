@@ -7,6 +7,8 @@ class Conversations::MessageWindowService
   end
 
   def can_reply?
+    # [ALPHNOLOGY] these inboxes only take calls
+    return false if @conversation.inbox.telegram_account?
     return true if messaging_window.blank?
 
     last_message_in_messaging_window?(messaging_window)

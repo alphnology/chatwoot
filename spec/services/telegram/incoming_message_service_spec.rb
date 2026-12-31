@@ -61,6 +61,44 @@ describe Telegram::IncomingMessageService do
       end
     end
 
+    # [ALPHNOLOGY]
+    context 'when the sender is known by their Telegram ID' do
+      let(:account) { telegram_channel.account }
+      let(:params) { { 'update_id' => 1, 'message' => { 'text' => 'test' }.merge(message_params) }.with_indifferent_access }
+
+      it 'lists a new sender among the contacts' do
+        described_class.new(inbox: telegram_channel.inbox, params: params).perform
+        expect(contact_for.identifier).to eq('telegram:23')
+        expect(account.contacts.resolved_contacts).to contain_exactly(contact_for)
+      end
+
+      it 'uses the contact of their calls to another inbox' do
+        caller = create(:contact, account: account, identifier: 'telegram:23')
+        described_class.new(inbox: telegram_channel.inbox, params: params).perform
+        expect(contact_for).to eq(caller)
+      end
+
+      it 'identifies a sender saved before, unless another contact is' do
+        known = create(:contact, account: account)
+        create(:contact_inbox, inbox: telegram_channel.inbox, source_id: '23', contact: known)
+        other = create(:contact, account: account, identifier: 'telegram:23')
+        described_class.new(inbox: telegram_channel.inbox, params: params).perform
+        expect(known.reload.identifier).to be_nil
+
+        other.destroy!
+        described_class.new(inbox: telegram_channel.inbox, params: params).perform
+        expect(known.reload.identifier).to eq('telegram:23')
+      end
+
+      it 'still stores the message when the contact cannot be saved' do
+        known = create(:contact, account: account)
+        create(:contact_inbox, inbox: telegram_channel.inbox, source_id: '23', contact: known)
+        known.update_columns(email: 'not an email') # rubocop:disable Rails/SkipsModelValidations
+        described_class.new(inbox: telegram_channel.inbox, params: params).perform
+        expect(telegram_channel.inbox.messages.last.content).to eq('test')
+      end
+    end
+
     context 'when valid caption params' do
       it 'creates appropriate conversations, message and contacts' do
         params = {

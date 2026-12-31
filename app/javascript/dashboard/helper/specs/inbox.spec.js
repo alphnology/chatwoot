@@ -1,4 +1,5 @@
 import {
+  canCallContact,
   INBOX_TYPES,
   VOICE_CALL_PROVIDERS,
   getInboxClassByType,
@@ -9,6 +10,30 @@ import {
   getVoiceCallIcon,
   searchInboxes,
 } from '../inbox';
+
+describe('canCallContact', () => {
+  const telegram = {
+    channel_type: INBOX_TYPES.TELEGRAM_ACCOUNT,
+    voice_enabled: true,
+  };
+
+  it('needs a known Telegram user for Telegram calls', () => {
+    expect(canCallContact(telegram, { identifier: 'telegram:42' })).toBe(true);
+    expect(
+      canCallContact(telegram, {
+        additional_attributes: { social_telegram_user_id: 42 },
+      })
+    ).toBe(true);
+    expect(canCallContact(telegram, { identifier: 'crm-42' })).toBe(false);
+    expect(canCallContact(telegram, undefined)).toBe(false);
+  });
+
+  it('takes any contact in other inboxes with calls', () => {
+    const whatsapp = { channel_type: INBOX_TYPES.WHATSAPP };
+    expect(canCallContact({ ...whatsapp, voice_enabled: true }, {})).toBe(true);
+    expect(canCallContact(whatsapp, {})).toBe(false);
+  });
+});
 
 describe('#Inbox Helpers', () => {
   describe('getInboxIdentifier', () => {

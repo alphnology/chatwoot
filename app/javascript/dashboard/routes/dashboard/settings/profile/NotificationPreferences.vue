@@ -8,7 +8,7 @@ import {
   requestPushPermissions,
   verifyServiceWorkerExistence,
 } from 'dashboard/helper/pushHelper.js';
-import { FEATURE_FLAGS } from 'dashboard/featureFlags';
+import { CALL_FEATURES, FEATURE_FLAGS } from 'dashboard/featureFlags';
 import ToggleSwitch from 'dashboard/components-next/switch/Switch.vue';
 import { NOTIFICATION_TYPES } from './constants';
 
@@ -43,9 +43,8 @@ export default {
     // Missed-call notifications are produced only where phones are rung for calls
     isMissedCallNotificationEnabled() {
       return (
-        this.isFeatureEnabledonAccount(
-          this.accountId,
-          FEATURE_FLAGS.CHANNEL_VOICE
+        CALL_FEATURES.some(flag =>
+          this.isFeatureEnabledonAccount(this.accountId, flag)
         ) &&
         this.isFeatureEnabledonAccount(
           this.accountId,

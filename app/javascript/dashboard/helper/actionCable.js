@@ -11,7 +11,10 @@ import {
   handleWhatsappRemoteEnd,
   isLocalWhatsappCall,
 } from 'dashboard/composables/useWhatsappCallSession';
-import { VOICE_CALL_PROVIDERS } from 'dashboard/helper/inbox';
+import {
+  VOICE_CALL_PROVIDERS,
+  isWebrtcCallProvider,
+} from 'dashboard/helper/inbox';
 import { markCallDismissed, isLocalCall } from 'dashboard/helper/voice';
 import { VOICE_CALL_DIRECTION } from 'dashboard/components-next/message/constants';
 import { FEATURE_FLAGS } from 'dashboard/featureFlags';
@@ -451,7 +454,7 @@ class ActionCableConnector extends BaseActionCableConnector {
   };
 
   onVoiceCallIncoming = data => {
-    if (data?.provider !== VOICE_CALL_PROVIDERS.WHATSAPP) return;
+    if (!isWebrtcCallProvider(data?.provider)) return;
     // Defense in depth: the server already filters to online agent streams that
     // take calls, but if anything ever broadcasts to a broader stream (e.g.
     // account-wide), an agent who is not online or has turned calls off
@@ -464,7 +467,7 @@ class ActionCableConnector extends BaseActionCableConnector {
       conversationId: data.conversation_id,
       inboxId: data.inbox_id,
       callDirection: VOICE_CALL_DIRECTION.INBOUND,
-      provider: VOICE_CALL_PROVIDERS.WHATSAPP,
+      provider: data.provider,
       sdpOffer: data.sdp_offer,
       iceServers: data.ice_servers,
       recordingEnabled: data.recording_enabled !== false,
@@ -487,10 +490,9 @@ class ActionCableConnector extends BaseActionCableConnector {
   onVoiceCallAccepted = data => {
     if (!data?.provider) return;
     markCallDismissed(data.call_id);
-    const isLocal =
-      data.provider === VOICE_CALL_PROVIDERS.WHATSAPP
-        ? isLocalWhatsappCall(data.id)
-        : isLocalCall(data.call_id);
+    const isLocal = isWebrtcCallProvider(data.provider)
+      ? isLocalWhatsappCall(data.id)
+      : isLocalCall(data.call_id);
     if (isLocal) return;
     useCallsStore().removeCall(data.call_id);
   };
@@ -516,7 +518,7 @@ class ActionCableConnector extends BaseActionCableConnector {
   // contact answers. Flip active (timer starts) and arm the recorder.
   // eslint-disable-next-line class-methods-use-this
   onVoiceCallOutboundAccepted = data => {
-    if (data?.provider !== VOICE_CALL_PROVIDERS.WHATSAPP) return;
+    if (!isWebrtcCallProvider(data?.provider)) return;
     const store = useCallsStore();
     if (!store.calls.some(c => c.callSid === data.call_id)) return;
     store.setCallActive(data.call_id);
@@ -537,10 +539,7 @@ class ActionCableConnector extends BaseActionCableConnector {
     // tab (via TwilioVoiceClient.endClientCall in teardownByProvider), so no
     // extra guard is needed here — only WhatsApp's recorder upload must be
     // awaited before the store entry (and its in-memory chunks) is wiped.
-    if (
-      data.provider === VOICE_CALL_PROVIDERS.WHATSAPP &&
-      isLocalWhatsappCall(data.id)
-    ) {
+    if (isWebrtcCallProvider(data.provider) && isLocalWhatsappCall(data.id)) {
       // Await upload before removeCall — the store's sync teardown would otherwise
       // wipe the recorder chunks before they reach the server.
       try {

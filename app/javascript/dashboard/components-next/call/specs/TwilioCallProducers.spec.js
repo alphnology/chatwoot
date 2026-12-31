@@ -16,6 +16,8 @@ const mocks = vi.hoisted(() => ({
   dispatch: vi.fn(),
   inboxes: [],
   messageContext: null,
+  contact: undefined,
+  initiateOutboundCall: vi.fn(),
 }));
 
 vi.mock('vue-router', () => ({
@@ -43,6 +45,7 @@ vi.mock('dashboard/composables/store', () => ({
   useMapGetter: key => {
     const values = {
       'contacts/getUIFlags': {},
+      'contacts/getContact': () => mocks.contact || {},
       'inboxes/getInboxes': mocks.inboxes,
     };
     return { value: values[key] };
@@ -59,7 +62,7 @@ vi.mock('dashboard/composables/useWhatsappCallSession', () => ({
   cleanupWhatsappSession: vi.fn(),
   useWhatsappCallSession: () => ({
     isInitiating: ref(false),
-    initiateOutboundCall: vi.fn(),
+    initiateOutboundCall: mocks.initiateOutboundCall,
   }),
 }));
 
@@ -173,5 +176,81 @@ describe('outbound Twilio call producers', () => {
     await flushPromises();
 
     expectNormalizedTwilioCall(callsStore);
+  });
+});
+
+describe('outbound Telegram call producers', () => {
+  const telegramInbox = {
+    id: 8,
+    name: 'Telegram Calls',
+    channel_type: INBOX_TYPES.TELEGRAM_ACCOUNT,
+    voice_enabled: true,
+  };
+  const telegramContact = { id: 99, identifier: 'telegram:42' };
+  const placed = { id: 5, call_id: 'uuid', conversation_id: 42 };
+
+  const expectTelegramCall = () =>
+    expect(useCallsStore().calls).toEqual([
+      expect.objectContaining({
+        callSid: 'uuid',
+        callId: 5,
+        conversationId: 42,
+        inboxId: 8,
+        callDirection: VOICE_CALL_DIRECTION.OUTBOUND,
+        provider: VOICE_CALL_PROVIDERS.TELEGRAM,
+        isActive: false,
+      }),
+    ]);
+
+  beforeEach(() => {
+    setActivePinia(createPinia());
+    mocks.inboxes = [telegramInbox, twilioInbox];
+    mocks.contact = telegramContact;
+    mocks.initiateOutboundCall.mockReset().mockResolvedValue(placed);
+  });
+
+  it('calls from the conversation header', async () => {
+    const wrapper = shallowMount(ConversationCallButton, {
+      props: {
+        inbox: telegramInbox,
+        chat: { id: 42, meta: { sender: telegramContact } },
+      },
+    });
+    await wrapper.get('button').trigger('click');
+    await flushPromises();
+
+    expect(mocks.initiateOutboundCall).toHaveBeenCalledWith(
+      { conversationId: 42 },
+      VOICE_CALL_PROVIDERS.TELEGRAM
+    );
+    expectTelegramCall();
+  });
+
+  it('calls a contact without a phone number, through Telegram only', async () => {
+    const wrapper = shallowMount(VoiceCallButton, { props: { contactId: 99 } });
+    await wrapper.findComponent({ name: 'Button' }).trigger('click');
+    await flushPromises();
+
+    expect(mocks.initiateOutboundCall).toHaveBeenCalledWith(
+      { contactId: 99, inboxId: 8 },
+      VOICE_CALL_PROVIDERS.TELEGRAM
+    );
+    expectTelegramCall();
+  });
+
+  it('offers no call to a contact who is not known at Telegram', () => {
+    mocks.contact = { id: 99 };
+    const header = shallowMount(ConversationCallButton, {
+      props: {
+        inbox: telegramInbox,
+        chat: { id: 42, meta: { sender: mocks.contact } },
+      },
+    });
+    const contact = shallowMount(VoiceCallButton, {
+      props: { contactId: 99 },
+    });
+
+    expect(header.find('button').exists()).toBe(false);
+    expect(contact.findComponent({ name: 'Button' }).exists()).toBe(false);
   });
 });

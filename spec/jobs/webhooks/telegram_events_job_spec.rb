@@ -48,6 +48,34 @@ RSpec.describe Webhooks::TelegramEventsJob do
     end
   end
 
+  # [ALPHNOLOGY]
+  context 'when another message of the chat is being processed' do
+    let(:lock) { format(Redis::Alfred::TELEGRAM_MESSAGE_MUTEX, inbox_id: telegram_channel.inbox.id, chat_id: 23) }
+
+    before { Redis::LockManager.new.lock(lock, 30.seconds) }
+    after { Redis::LockManager.new.unlock(lock) }
+
+    def deliver(update)
+      described_class.perform_now({ bot_token: telegram_channel.bot_token, telegram: update }.with_indifferent_access)
+    end
+
+    it 'tries again later, for messages and button presses' do
+      expect(Telegram::IncomingMessageService).not_to receive(:new)
+
+      [{ message: { chat: { id: 23 } } }, { callback_query: { message: { chat: { id: 23 } } } }].each do |update|
+        expect { deliver(update_id: 1, **update) }.to have_enqueued_job(described_class)
+      end
+    end
+
+    it 'does not hold up other chats' do
+      service = instance_double(Telegram::IncomingMessageService, perform: true)
+      allow(Telegram::IncomingMessageService).to receive(:new).and_return(service)
+      deliver(update_id: 1, message: { chat: { id: 24 } })
+
+      expect(service).to have_received(:perform)
+    end
+  end
+
   context 'when update message params' do
     let!(:params) { { :bot_token => telegram_channel.bot_token, 'telegram' => { edited_message: 'test' } } }
 

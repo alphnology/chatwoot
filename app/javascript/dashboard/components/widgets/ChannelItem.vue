@@ -69,6 +69,8 @@ const isActive = computed(() => {
     'whatsapp',
     'sms',
     'telegram',
+    // Listed only for accounts that have it (ChannelList.vue)
+    'telegram_calls',
     'line',
     'instagram',
     'tiktok',

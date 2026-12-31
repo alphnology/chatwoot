@@ -18,6 +18,9 @@ class SuperAdmin::AppConfigsController < SuperAdmin::ApplicationController
     SHOPIFY_PARTNER_API_VERSION
   ].freeze
 
+  URL_FORMAT = %r{\Ahttps?://[^\s/]+\S*\z}
+  TELEGRAM_CALLS_CONFIGS = %w[TELEGRAM_CALLING_GATEWAY_URL TELEGRAM_CALLING_GATEWAY_TOKEN TELEGRAM_CALLING_WEBHOOK_BASE_URL].freeze
+
   before_action :set_config
   before_action :allowed_configs
   def show
@@ -29,13 +32,14 @@ class SuperAdmin::AppConfigsController < SuperAdmin::ApplicationController
                                     .to_h
     # rubocop:enable Style/HashTransformValues
     @app_config['INSTAGRAM_LOGIN_METHOD'] = Instagram::LoginConfiguration.login_method if @config == 'instagram'
+    @app_config.merge!(flash[:refused_telegram_calls]) if @config == 'telegram_calls' && flash[:refused_telegram_calls]
     @installation_configs = ConfigLoader.new.general_configs.each_with_object({}) do |config_hash, result|
       result[config_hash['name']] = config_hash.except('name')
     end
   end
 
   def create
-    errors = shopify_partner_config_errors + stripe_config_errors
+    errors = shopify_partner_config_errors + stripe_config_errors + telegram_calls_config_errors
     params['app_config'].each do |key, value|
       break if errors.any?
       next unless @allowed_configs.include?(key)
@@ -45,6 +49,7 @@ class SuperAdmin::AppConfigsController < SuperAdmin::ApplicationController
       errors.concat(i.errors.full_messages) unless i.save
     end
 
+    keep_refused_telegram_calls if errors.any?
     redirect_to super_admin_app_config_path(config: @config), flash: errors.any? ? { alert: errors.join(', ') } : success_flash
   end
 
@@ -56,6 +61,28 @@ class SuperAdmin::AppConfigsController < SuperAdmin::ApplicationController
     values = InstallationConfig.where(name: @allowed_configs).to_h { |config| [config.name, config.value] }
     values.merge!(params.fetch('app_config', {}).permit(*@allowed_configs).to_h)
     Integrations::Stripe::Oauth.configuration_errors(url: values['STRIPE_APP_AUTHORIZE_URL'], key: values['STRIPE_APP_SECRET_KEY'])
+  end
+
+  # [ALPHNOLOGY] Saved only once the gateway answers with this address and token; empty turns Telegram calls off
+  def telegram_calls_config_errors
+    return [] unless @config == 'telegram_calls'
+
+    address, token, webhook_address = params.fetch('app_config', {}).permit(*TELEGRAM_CALLS_CONFIGS).to_h.values_at(*TELEGRAM_CALLS_CONFIGS)
+    return [I18n.t('errors.telegram_calls.invalid_address')] if [address, webhook_address].any? { |url| url.present? && !url.match?(URL_FORMAT) }
+
+    Calling::Telegram::Gateway.new(address: address, token: token).check! if address.present?
+    []
+  rescue Calling::ProviderError => e
+    [e.message]
+  end
+
+  # [ALPHNOLOGY] The form shows the refused addresses again, to correct them. The token must be entered again:
+  # it can't be kept in the session, and the saved one belongs to the saved address.
+  def keep_refused_telegram_calls
+    return unless @config == 'telegram_calls'
+
+    refused = params.fetch('app_config', {}).permit(*TELEGRAM_CALLS_CONFIGS).to_h
+    flash[:refused_telegram_calls] = refused.merge('TELEGRAM_CALLING_GATEWAY_TOKEN' => '')
   end
 
   def set_config
@@ -75,6 +102,7 @@ class SuperAdmin::AppConfigsController < SuperAdmin::ApplicationController
       'slack' => %w[SLACK_CLIENT_ID SLACK_CLIENT_SECRET SLACK_SIGNING_SECRET],
       'instagram' => INSTAGRAM_CONFIGS,
       'tiktok' => %w[TIKTOK_APP_ID TIKTOK_APP_SECRET TIKTOK_API_VERSION],
+      'telegram_calls' => TELEGRAM_CALLS_CONFIGS,
       'whatsapp_embedded' => %w[WHATSAPP_APP_ID WHATSAPP_APP_SECRET WHATSAPP_CONFIGURATION_ID WHATSAPP_API_VERSION],
       'notion' => %w[NOTION_CLIENT_ID NOTION_CLIENT_SECRET],
       'google' => %w[GOOGLE_OAUTH_CLIENT_ID GOOGLE_OAUTH_CLIENT_SECRET GOOGLE_OAUTH_REDIRECT_URI ENABLE_GOOGLE_OAUTH_LOGIN],

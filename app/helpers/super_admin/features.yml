@@ -99,6 +99,12 @@ telegram:
   description: 'Manage your Telegram customer interactions from Chatwoot.'
   enabled: true
   icon: 'i-logos-telegram'
+telegram_calls:
+  name: 'Telegram Calls'
+  description: 'Connect the voice gateway that takes calls to your Telegram accounts. Then turn on Telegram Calls for each account that may use it.'
+  enabled: <%= !ChatwootApp.enterprise? %>
+  icon: 'i-logos-telegram'
+  config_key: 'telegram_calls'
 line:
   name: 'Line'
   description: 'Manage your Line customer interactions from Chatwoot.'

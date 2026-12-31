@@ -15,6 +15,7 @@ class Api::V1::Accounts::Calling::WhatsappCallsController < Api::V1::Accounts::B
 
   before_action :fetch_call, except: [:initiate]
 
+  rescue_from ::Calling::ProviderError, with: :render_error_message
   rescue_from ::Calling::WhatsappGraph::Error, with: :render_graph_error
   rescue_from ::Calling::WhatsappAgentCallService::NotActionable, with: :render_conflict
   rescue_from CustomExceptions::CallAlreadyAccepted, with: :render_conflict
@@ -80,8 +81,12 @@ class Api::V1::Accounts::Calling::WhatsappCallsController < Api::V1::Accounts::B
   private
 
   def fetch_call
-    @call = Calling::Call.whatsapp.where(account_id: Current.account.id).find(params[:id])
+    @call = calls.where(account_id: Current.account.id).find(params[:id])
     authorize @call.conversation, :show?
+  end
+
+  def calls
+    ::Calling::Call.whatsapp
   end
 
   def own_call?

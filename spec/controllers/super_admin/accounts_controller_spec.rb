@@ -182,6 +182,20 @@ RSpec.describe 'Super Admin accounts API', type: :request do
         end
       end
 
+      it 'turns Telegram Calls on and off for the account, and no other feature', unless: ChatwootApp.enterprise? do
+        account = create(:account)
+        sign_in(super_admin, scope: :super_admin)
+        get "/super_admin/accounts/#{account.id}/edit"
+        expect(response.body).to include('id="account_feature_telegram_calls"')
+
+        features = account.selected_feature_flags
+        patch "/super_admin/accounts/#{account.id}", params: { account: { feature_telegram_calls: '1' } }
+        expect(account.reload.selected_feature_flags).to match_array(features + [:feature_telegram_calls])
+
+        patch "/super_admin/accounts/#{account.id}", params: { account: { feature_telegram_calls: '0' } }
+        expect(account.reload.selected_feature_flags).to match_array(features)
+      end
+
       it 'rejects invalid Captain model overrides' do
         sign_in(super_admin, scope: :super_admin)
         existing_captain_models = account.captain_models

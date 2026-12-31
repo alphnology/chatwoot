@@ -12,7 +12,7 @@ RSpec.describe Calling::Call do
 
   describe 'enums' do
     it 'stores providers as the integers of the calls table (twilio is the column default)' do
-      expect(described_class.providers).to eq('twilio' => 0, 'whatsapp' => 1)
+      expect(described_class.providers).to eq('twilio' => 0, 'whatsapp' => 1, 'telegram' => 2)
       expect(described_class.new.provider).to eq('twilio')
     end
 

@@ -5,6 +5,7 @@ class SendReplyJob < ApplicationJob
     'Channel::TwitterProfile' => ::Twitter::SendOnTwitterService,
     'Channel::TwilioSms' => ::Twilio::SendOnTwilioService,
     'Channel::Line' => ::Line::SendOnLineService,
+    'Channel::TelegramAccount' => ::Calling::Telegram::UnsupportedMessageService,
     'Channel::Telegram' => ::Telegram::SendOnTelegramService,
     'Channel::Whatsapp' => ::Whatsapp::SendOnWhatsappService,
     'Channel::Sms' => ::Sms::SendOnSmsService,

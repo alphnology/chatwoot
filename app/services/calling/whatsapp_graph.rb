@@ -16,7 +16,7 @@ class Calling::WhatsappGraph
     138_017 => :permanent_permission_exists
   }.freeze
 
-  class Error < StandardError
+  class Error < Calling::ProviderError
     attr_reader :code, :http_status, :details
 
     def initialize(message, code: nil, http_status: nil, details: nil)

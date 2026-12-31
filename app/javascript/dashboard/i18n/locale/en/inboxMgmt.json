@@ -614,6 +614,42 @@
           "ERROR_MESSAGE": "We were not able to save the telegram channel"
         }
       },
+      "TELEGRAM_CALLS": {
+        "TITLE": "Telegram Calls",
+        "DESC": "Calls to your Telegram number ring the agents of this inbox. Use a number that is only for your business: this inbox stays logged in to its Telegram account.",
+        "NAME_LABEL": "Inbox name",
+        "NAME_PLACEHOLDER": "Phone support",
+        "PHONE_LABEL": "Telegram phone number",
+        "PHONE_PLACEHOLDER": "+15550100123",
+        "PHONE_HELP": "With country code. The number must already have a Telegram account.",
+        "CONTINUE": "Continue",
+        "ERROR": "We couldn't set up this Telegram number. Try again in a moment."
+      },
+      "TELEGRAM_LOGIN": {
+        "TITLE": "Log in to Telegram",
+        "ACCOUNT": "Telegram number: {phone}",
+        "SENDING": "Asking Telegram for a login code…",
+        "CHECKING": "Checking…",
+        "SLOW": "This is taking longer than usual. You can keep waiting, or come back to this inbox's Calls settings later.",
+        "CODE_LABEL": "Login code",
+        "CODE_HELP": "Telegram sent a code to this account's Telegram app, or by SMS if the app isn't in use.",
+        "PASSWORD_LABEL": "Two-step verification password",
+        "PASSWORD_HELP": "This account has two-step verification. Enter the password you set in Telegram. It isn't stored.",
+        "SUBMIT": "Log in",
+        "LOGGED_OUT": "This inbox isn't logged in to Telegram, so it can't take calls.",
+        "SEND_CODE": "Send a login code",
+        "CODE_WAIT": "You can ask for a new code in {time}.",
+        "OTHER_NUMBER": "Use another number",
+        "CONNECTED": "Logged in to Telegram",
+        "ERRORS": {
+          "INVALID_CODE": "That code isn't right. Check it and try again.",
+          "INVALID_PASSWORD": "That password isn't right. Check it and try again.",
+          "CODE_EXPIRED": "That code has expired. Ask for a new one.",
+          "RATE_LIMITED": "Telegram is limiting logins for this number. Try again later.",
+          "IDENTITY_MISMATCH": "Telegram logged in to an account with another number. Check the number of this inbox.",
+          "GENERIC": "The login didn't finish. Ask for a new code."
+        }
+      },
       "AUTH": {
         "TITLE": "Choose a channel",
         "DESC": "Octopus supports live-chat widgets, Facebook Messenger, WhatsApp, Emails, etc., as channels. If you want to build a custom channel, you can create it using the API channel. To get started, choose one of the channels below.",
@@ -651,6 +687,10 @@
           "TELEGRAM": {
             "TITLE": "Telegram",
             "DESCRIPTION": "Configure Telegram channel using Bot token"
+          },
+          "TELEGRAM_CALLS": {
+            "TITLE": "Telegram Calls",
+            "DESCRIPTION": "Answer calls to a Telegram number"
           },
           "LINE": {
             "TITLE": "Line",
@@ -817,6 +857,17 @@
       "CALLS": "Calls"
     },
     "CALL_SETTINGS": {
+      "TELEGRAM": {
+        "TITLE": "Telegram calls",
+        "DESCRIPTION": "Calls to a Telegram account ring the agents of this inbox. Agents need microphone access.",
+        "CONNECT": "Connect",
+        "CHANGE": "Change number",
+        "DISCONNECT": "Disconnect",
+        "TAKE_INCOMING_HELP": "Turn off to decline calls without disconnecting the account.",
+        "HOURS_HELP": "Calls outside these hours are declined and shown as missed.",
+        "RECORD_HELP": "Turn on only if callers agree to be recorded: every call is then recorded and attached to the conversation.",
+        "DISCONNECT_HELP": "Disconnecting also logs this inbox out of Telegram."
+      },
       "SAVE": "Save changes",
       "OPTIONAL": "(optional)",
       "OFF": "Off",
@@ -1816,6 +1867,7 @@
       "SMS": "SMS",
       "EMAIL": "Email",
       "TELEGRAM": "Telegram",
+      "TELEGRAM_CALLS": "Telegram Calls",
       "LINE": "Line",
       "API": "API Channel",
       "INSTAGRAM": "Instagram",

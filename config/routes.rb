@@ -200,6 +200,7 @@ Rails.application.routes.draw do
           resources :dashboard_apps, only: [:index, :show, :create, :update, :destroy]
           namespace :channels do
             resource :twilio_channel, only: [:create]
+            resource :telegram_account_channel, only: [:create] unless ChatwootApp.enterprise?
           end
           resources :conversations, only: [:index, :create, :show, :update, :destroy] do
             collection do
@@ -356,6 +357,15 @@ Rails.application.routes.draw do
           # the enterprise block above owns these URLs when enterprise is on.
           unless ChatwootApp.enterprise?
             resources :calls, only: [:index], controller: 'calling/calls'
+            resources :telegram_calls, only: [:show], controller: 'calling/telegram_calls' do
+              post :initiate, on: :collection
+              member do
+                post :accept
+                post :reject
+                post :dismiss
+                post :terminate
+              end
+            end
             resources :whatsapp_calls, only: [:show], controller: 'calling/whatsapp_calls' do
               post :initiate, on: :collection
               member do
@@ -408,6 +418,11 @@ Rails.application.routes.draw do
               post :set_whatsapp_callback_permission, on: :member, controller: 'calling/inbox_settings'
               post :set_call_recording, on: :member, controller: 'calling/inbox_settings'
               patch :call_routing, on: :member, controller: 'calling/inbox_settings'
+              post :telegram_calling, on: :member, to: 'calling/telegram_connections#create'
+              delete :telegram_calling, on: :member, to: 'calling/telegram_connections#destroy'
+              get 'telegram_calling/login', on: :member, to: 'calling/telegram_logins#show'
+              post 'telegram_calling/login', on: :member, to: 'calling/telegram_logins#create'
+              patch 'telegram_calling/login', on: :member, to: 'calling/telegram_logins#update'
               get :whatsapp_call_hours, on: :member, to: 'calling/call_hours#show'
               patch :whatsapp_call_hours, on: :member, to: 'calling/call_hours#update'
             end
@@ -787,6 +802,7 @@ Rails.application.routes.draw do
   get 'webhooks/twitter', to: 'api/v1/webhooks#twitter_crc'
   post 'webhooks/twitter', to: 'api/v1/webhooks#twitter_events'
   post 'webhooks/line/:line_channel_id', to: 'webhooks/line#process_payload'
+  post 'webhooks/telegram_calls/:webhook_id', to: 'webhooks/telegram_calls#process_payload'
   post 'webhooks/telegram/:bot_token', to: 'webhooks/telegram#process_payload'
   post 'webhooks/sms/:phone_number', to: 'webhooks/sms#process_payload'
   get 'webhooks/whatsapp/:phone_number', to: 'webhooks/whatsapp#verify'

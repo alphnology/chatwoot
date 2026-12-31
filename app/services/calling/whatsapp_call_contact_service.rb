@@ -23,6 +23,11 @@ class Calling::WhatsappCallContactService < Whatsapp::IncomingMessageBaseService
     @contact.present? && @contact.blocked?
   end
 
+  # The agent who answers gets the conversation (Calling::Call#assign_conversation)
+  def conversation_params
+    super.merge(call_ringing: true)
+  end
+
   # The caller identifiers sit on the call where a message carries them
   def messages_data
     [@call_payload.slice(:from, :from_user_id, :from_parent_user_id)]

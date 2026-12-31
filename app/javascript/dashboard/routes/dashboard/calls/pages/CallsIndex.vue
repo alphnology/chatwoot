@@ -7,7 +7,7 @@ import { useMapGetter, useStore } from 'dashboard/composables/store';
 import { useAlert } from 'dashboard/composables';
 import { useAdmin } from 'dashboard/composables/useAdmin';
 import { isVoiceCallEnabled } from 'dashboard/helper/inbox';
-import { FEATURE_FLAGS } from 'dashboard/featureFlags';
+import { CALL_FEATURES } from 'dashboard/featureFlags';
 import { useCallHistoryStore } from 'dashboard/stores/callHistory';
 
 import CallListItem from 'dashboard/components-next/Calls/CallListItem.vue';
@@ -41,9 +41,8 @@ const voiceInboxes = computed(() => inboxes.value.filter(isVoiceCallEnabled));
 
 const isVoiceEnabled = computed(
   () =>
-    isFeatureEnabledonAccount.value(
-      accountId.value,
-      FEATURE_FLAGS.CHANNEL_VOICE
+    CALL_FEATURES.some(flag =>
+      isFeatureEnabledonAccount.value(accountId.value, flag)
     ) && voiceInboxes.value.length > 0
 );
 

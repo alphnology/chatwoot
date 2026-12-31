@@ -201,6 +201,21 @@ if resource.channel_type == 'Channel::Whatsapp' && resource.channel.respond_to?(
   json.partial! 'api/v1/models/call_routing', channel: resource.channel
 end
 
+## [ALPHNOLOGY] Telegram calls through the voice gateway (Calling::TelegramConnection)
+if Calling::TelegramConnection.available_for?(resource)
+  json.telegram_calling_available true
+  connection = resource.telegram_calling_connection
+  json.voice_enabled connection.present?
+  if connection.present?
+    json.telegram_calling_account connection.phone_number || connection.gateway_account_name
+    json.reauthorization_required !connection.logged_in?
+    json.inbound_calls_enabled connection.inbound_calls_enabled?
+    json.recording_enabled connection.recording_enabled?
+    json.transcription_enabled connection.transcription_enabled?
+    json.partial! 'api/v1/models/call_routing', channel: connection
+  end
+end
+
 ## Bandwidth SMS callback authentication
 if resource.sms? && Current.account_user&.administrator?
   json.callback_auth_username Channel::Sms::CALLBACK_USERNAME

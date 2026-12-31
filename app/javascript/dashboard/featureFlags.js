@@ -50,6 +50,7 @@ export const FEATURE_FLAGS = {
   CHANNEL_INSTAGRAM: 'channel_instagram',
   CHANNEL_TIKTOK: 'channel_tiktok',
   CHANNEL_VOICE: 'channel_voice',
+  TELEGRAM_CALLS: 'telegram_calls',
   MOBILE_VOICE_PUSH: 'mobile_voice_push',
   CONTACT_CHATWOOT_SUPPORT_TEAM: 'contact_chatwoot_support_team',
   CAPTAIN_CUSTOM_TOOLS: 'custom_tools',
@@ -90,4 +91,10 @@ export const TRIAL_CARD_REQUIRED_FEATURES = [
   FEATURE_FLAGS.CAPTAIN,
   FEATURE_FLAGS.CAPTAIN_CUSTOM_TOOLS,
   FEATURE_FLAGS.CONVERSATION_MONITORS,
+];
+
+// Any of these gives an account's agents calls to answer
+export const CALL_FEATURES = [
+  FEATURE_FLAGS.CHANNEL_VOICE,
+  FEATURE_FLAGS.TELEGRAM_CALLS,
 ];

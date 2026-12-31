@@ -13,7 +13,7 @@ class Api::V1::Accounts::InboxesController < Api::V1::Accounts::BaseController
 
   def index
     @inboxes = inbox_scope
-               .includes(:channel, :portal, :working_hours, { avatar_attachment: :blob })
+               .includes(:channel, :portal, :working_hours, :telegram_calling_connection, { avatar_attachment: :blob })
                .order_by_name
   end
 

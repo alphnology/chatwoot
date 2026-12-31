@@ -3,7 +3,9 @@ import { computed } from 'vue';
 import { useStore } from 'dashboard/composables/store';
 import { useI18n } from 'vue-i18n';
 import {
+  canCallContact,
   getVoiceCallProvider,
+  isWebrtcCallProvider,
   VOICE_CALL_PROVIDERS,
 } from 'dashboard/helper/inbox';
 import {
@@ -38,10 +40,17 @@ const whatsappCallSession = useWhatsappCallSession();
 const contactsUiFlags = useMapGetter('contacts/getUIFlags');
 const { isCloudFeatureEnabled } = useAccount();
 
+const getContact = useMapGetter('contacts/getContact');
+const contact = computed(() => {
+  const sender = props.chat?.meta?.sender;
+  const stored = getContact.value?.(sender?.id);
+  return stored?.id ? stored : sender;
+});
+
 const voiceCallProvider = computed(() => getVoiceCallProvider(props.inbox));
 const isVoiceCallInbox = computed(
   () =>
-    voiceCallProvider.value !== null &&
+    canCallContact(props.inbox, contact.value) &&
     isCloudFeatureEnabled(FEATURE_FLAGS.CHANNEL_VOICE)
 );
 const isAnonymousCaller = computed(() => !!props.chat.anonymous_caller);
@@ -49,21 +58,23 @@ const isWhatsappVoiceInbox = computed(
   () => voiceCallProvider.value === VOICE_CALL_PROVIDERS.WHATSAPP
 );
 
+const isWebrtcInbox = computed(() =>
+  isWebrtcCallProvider(voiceCallProvider.value)
+);
+
 const isCallButtonDisabled = computed(() => {
   if (callsStore.hasActiveCall || callsStore.hasIncomingCall) return true;
-  if (isWhatsappVoiceInbox.value) {
+  if (isWebrtcInbox.value) {
     return whatsappCallSession.isInitiating.value;
   }
   return contactsUiFlags.value?.isInitiatingCall || false;
 });
 
 const isCallButtonLoading = computed(() =>
-  isWhatsappVoiceInbox.value
+  isWebrtcInbox.value
     ? whatsappCallSession.isInitiating.value
     : !!contactsUiFlags.value?.isInitiatingCall
 );
-
-const getContact = useMapGetter('contacts/getContact');
 
 // Saved from the customer's WhatsApp answer; with it, the call connects without a permission request
 const callbackPermission = computed(() => {
@@ -94,12 +105,13 @@ const callButtonTooltip = computed(() =>
     : t('CONVERSATION.HEADER.VOICE_CALL')
 );
 
-const startWhatsappCall = async () => {
+const startWebrtcCall = async () => {
   if (whatsappCallSession.isInitiating.value) return;
   try {
-    const response = await whatsappCallSession.initiateOutboundCall({
-      conversationId: props.chat.id,
-    });
+    const response = await whatsappCallSession.initiateOutboundCall(
+      { conversationId: props.chat.id },
+      voiceCallProvider.value
+    );
 
     // Composable returns LOCKED when init is already in flight or a call is
     // active; soft no-op so a parallel click doesn't trigger a banner.
@@ -123,13 +135,17 @@ const startWhatsappCall = async () => {
       conversationId: props.chat.id,
       inboxId: props.inbox?.id,
       callDirection: VOICE_CALL_DIRECTION.OUTBOUND,
-      provider: VOICE_CALL_PROVIDERS.WHATSAPP,
+      provider: voiceCallProvider.value,
     });
   } catch (error) {
     useAlert(
       error?.response?.data?.error ||
         error?.message ||
-        t('CONVERSATION.HEADER.WHATSAPP_CALL_FAILED')
+        t(
+          isWhatsappVoiceInbox.value
+            ? 'CONVERSATION.HEADER.WHATSAPP_CALL_FAILED'
+            : 'CONVERSATION.HEADER.VOICE_CALL_FAILED'
+        )
     );
   }
 };
@@ -160,7 +176,7 @@ const startTwilioCall = async () => {
 };
 
 const startCall = () => {
-  if (isWhatsappVoiceInbox.value) return startWhatsappCall();
+  if (isWebrtcInbox.value) return startWebrtcCall();
   return startTwilioCall();
 };
 </script>

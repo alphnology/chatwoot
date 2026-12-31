@@ -5,7 +5,7 @@ class Api::V1::Accounts::Calling::BaseInboxController < Api::V1::Accounts::BaseC
   before_action :authorize_action
   before_action :ensure_calling_supported
 
-  rescue_from ::Calling::WhatsappGraph::Error, with: :render_graph_error
+  rescue_from ::Calling::ProviderError, with: :render_provider_error
 
   private
 
@@ -22,7 +22,7 @@ class Api::V1::Accounts::Calling::BaseInboxController < Api::V1::Accounts::BaseC
   end
 
   def channel
-    @inbox.channel
+    @inbox.call_settings
   end
 
   def ensure_calling_supported
@@ -32,9 +32,14 @@ class Api::V1::Accounts::Calling::BaseInboxController < Api::V1::Accounts::BaseC
   end
 
   def ensure_voice_feature_enabled
-    return if Current.account.feature_enabled?('channel_voice')
+    return if Current.account.feature_enabled?(calls_feature)
 
     render_unprocessable(I18n.t('errors.whatsapp.calls.feature_disabled'))
+  end
+
+  # Telegram calls have a switch of their own
+  def calls_feature
+    @inbox.whatsapp? ? 'channel_voice' : ::Calling::TelegramConnection::FEATURE
   end
 
   # Saved without validation, like Channel::Whatsapp#enable_voice_calling!, to skip the remote credential re-check
@@ -43,8 +48,12 @@ class Api::V1::Accounts::Calling::BaseInboxController < Api::V1::Accounts::BaseC
     channel.save!(validate: false)
   end
 
-  def render_graph_error(error)
+  def render_provider_error(error)
     render_unprocessable(error.message)
+  end
+
+  def render_inbox
+    render 'api/v1/accounts/inboxes/show'
   end
 
   # The Calls tab reads `message`; the inbox health tab reads `error`

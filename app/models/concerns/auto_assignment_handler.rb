@@ -2,9 +2,20 @@ module AutoAssignmentHandler
   extend ActiveSupport::Concern
   include Events::Types
 
+  # [ALPHNOLOGY] Set while the contact's call rings: the conversation is for the agent who answers (Calling::Call)
+  attr_accessor :call_ringing
+
   included do
     before_save :run_legacy_auto_assignment, unless: :new_record?
     after_save :run_auto_assignment
+  end
+
+  # [ALPHNOLOGY] Assigns the conversation of a call nobody answered, as if it had just been opened
+  def auto_assign_after_call
+    return unless open? && should_run_auto_assignment?
+    return AutoAssignment::AssignmentJob.enqueue_for_inbox(inbox_id) if inbox.auto_assignment_v2_enabled?
+
+    AutoAssignment::AgentAssignmentService.new(conversation: self, allowed_agent_ids: legacy_allowed_agent_ids).perform
   end
 
   private
@@ -57,6 +68,7 @@ module AutoAssignmentHandler
 
   def should_run_auto_assignment?
     return false unless inbox.enable_auto_assignment?
+    return false if call_ringing # [ALPHNOLOGY]
     # Assignment V2: Resolved/snoozed conversations still have an assignee, so bypass the
     # assignee-blank check below. The AssignmentJob needs to run to rebalance assignments.
     return true if conversation_status_changed_to_resolved_or_snoozed?

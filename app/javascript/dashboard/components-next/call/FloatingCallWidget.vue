@@ -13,7 +13,10 @@ import TwilioVoiceClient, {
   isTwilioCallConnected,
 } from 'dashboard/api/channel/voice/twilioVoiceClient';
 import { frontendURL, conversationUrl } from 'dashboard/helper/URLHelper';
-import { VOICE_CALL_PROVIDERS } from 'dashboard/helper/inbox';
+import {
+  VOICE_CALL_PROVIDERS,
+  isWebrtcCallProvider,
+} from 'dashboard/helper/inbox';
 import {
   VOICE_CALL_DIRECTION,
   VOICE_CALL_STATUS,
@@ -222,7 +225,7 @@ const handleJoinCall = async call => {
   }
 };
 
-// Auto-join outbound calls when window is visible. WhatsApp outbound has no
+// Auto-join outbound calls when window is visible. WebRTC outbound has no
 // separate join step (the offer was sent at initiate time and the answer is
 // applied directly by the cable handler), so this only covers Twilio.
 watch(
@@ -230,7 +233,7 @@ watch(
   call => {
     if (
       call?.callDirection === VOICE_CALL_DIRECTION.OUTBOUND &&
-      call?.provider !== VOICE_CALL_PROVIDERS.WHATSAPP &&
+      !isWebrtcCallProvider(call?.provider) &&
       !hasActiveCall.value &&
       WindowVisibilityHelper.isWindowVisible()
     ) {

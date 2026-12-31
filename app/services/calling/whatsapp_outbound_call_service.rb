@@ -53,13 +53,17 @@ class Calling::WhatsappOutboundCallService
       message_type: :outgoing,
       content_type: :voice_call,
       sender: user,
-      content: I18n.t('conversations.messages.voice_call.whatsapp'),
+      content: I18n.t("conversations.messages.voice_call.#{message_provider}"),
       content_attributes: {
         data: {
-          call_id: call.provider_call_id, provider: 'whatsapp', direction: 'outbound', status: call.status, end_reason: call.end_reason
+          call_id: call.provider_call_id, provider: message_provider, direction: 'outbound', status: call.status, end_reason: call.end_reason
         }
       }
     )
+  end
+
+  def message_provider
+    'whatsapp'
   end
 
   def graph

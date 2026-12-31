@@ -111,4 +111,9 @@ export const VOICE_CALL_END_REASON = {
   AGENT_REJECTED: 'agent_rejected',
   OUTSIDE_WORKING_HOURS: 'outside_working_hours',
   NO_AGENTS_AVAILABLE: 'no_agents_available',
+  CONTACT_BUSY: 'contact_busy',
+  CONTACT_UNKNOWN: 'contact_unknown',
+  CONTACT_NOT_ALLOWED: 'contact_not_allowed',
+  RATE_LIMITED: 'rate_limited',
+  TIME_LIMIT: 'time_limit',
 };

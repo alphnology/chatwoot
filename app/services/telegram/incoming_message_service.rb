@@ -4,6 +4,7 @@
 class Telegram::IncomingMessageService
   include ::FileTypeHelper
   include ::Telegram::ParamHelpers
+  include ::Telegram::ContactIdentifier # [ALPHNOLOGY]
   pattr_initialize [:inbox!, :params!]
 
   def perform
@@ -51,6 +52,7 @@ class Telegram::IncomingMessageService
 
     @contact_inbox = contact_inbox
     @contact = contact_inbox.contact
+    identify_telegram_contact(@contact, telegram_params_from_id) # [ALPHNOLOGY]
   end
 
   def process_message_attachments
@@ -92,6 +94,7 @@ class Telegram::IncomingMessageService
   def contact_attributes
     {
       name: "#{telegram_params_first_name} #{telegram_params_last_name}",
+      identifier: telegram_identifier(telegram_params_from_id), # [ALPHNOLOGY]
       additional_attributes: additional_attributes
     }
   end
