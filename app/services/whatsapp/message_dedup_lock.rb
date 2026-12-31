@@ -17,7 +17,7 @@ class Whatsapp::MessageDedupLock
     ::Redis::Alfred.set(@key, true, nx: true, ex: @ttl)
   end
 
-  # [ALPHNOLOGY] Lets a failed attempt be retried instead of being skipped as a duplicate.
+  # Lets a retry process the message again when this attempt gave up before creating it.
   def release!
     ::Redis::Alfred.delete(@key)
   end
