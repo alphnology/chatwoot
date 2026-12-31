@@ -282,6 +282,47 @@ describe Whatsapp::Providers::WhatsappCloudService do
           ).to_return(status: 200, body: whatsapp_response.to_json, headers: response_headers)
         expect(service.send_message('+123456789', message)).to eq 'message_id'
       end
+
+      it 'sends a flow by name with only the parameters it was given' do
+        message = create(:message, message_type: :outgoing, content: 'Rate us', inbox: whatsapp_channel.inbox,
+                                   content_type: 'input_select',
+                                   content_attributes: { flow: { name: 'feedback_survey', cta: 'Open survey' } })
+        expected_action = {
+          name: 'flow',
+          parameters: { flow_name: 'feedback_survey', flow_message_version: '3', flow_cta: 'Open survey' }
+        }.to_json
+
+        stub_request(:post, 'https://graph.facebook.com/v13.0/123456789/messages')
+          .with(body: { messaging_product: 'whatsapp', to: '+123456789',
+                        interactive: { type: 'flow', body: { text: 'Rate us' }, action: expected_action },
+                        type: 'interactive' }.to_json)
+          .to_return(status: 200, body: whatsapp_response.to_json, headers: response_headers)
+        expect(service.send_message('+123456789', message)).to eq 'message_id'
+      end
+
+      it 'forwards the flow token, action and initial screen data' do
+        flow = {
+          name: 'profile', cta: 'Review profile', flow_token: 'profile.42.abc', flow_action: 'navigate',
+          flow_action_payload: { screen: 'PROFILE', data: { name: 'Ana', plans: [{ id: 'basic', title: 'Basic' }] } }
+        }
+        message = create(:message, message_type: :outgoing, content: 'Your profile', inbox: whatsapp_channel.inbox,
+                                   content_type: 'input_select', content_attributes: { flow: flow })
+        expected_action = {
+          name: 'flow',
+          parameters: {
+            flow_name: 'profile', flow_message_version: '3', flow_cta: 'Review profile', flow_token: 'profile.42.abc',
+            flow_action: 'navigate',
+            flow_action_payload: { screen: 'PROFILE', data: { name: 'Ana', plans: [{ id: 'basic', title: 'Basic' }] } }
+          }
+        }.to_json
+
+        stub_request(:post, 'https://graph.facebook.com/v13.0/123456789/messages')
+          .with(body: { messaging_product: 'whatsapp', to: '+123456789',
+                        interactive: { type: 'flow', body: { text: 'Your profile' }, action: expected_action },
+                        type: 'interactive' }.to_json)
+          .to_return(status: 200, body: whatsapp_response.to_json, headers: response_headers)
+        expect(service.send_message('+123456789', message)).to eq 'message_id'
+      end
     end
   end
 

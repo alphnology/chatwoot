@@ -110,7 +110,7 @@ class Whatsapp::Providers::BaseService
 
   def create_payload_based_on_items(message)
     items = message.content_attributes['items']
-    if message.content_attributes.has_key?('flow')
+    if message.content_attributes.key?('flow')
       create_flow_payload(message)
     elsif use_list_payload?(items)
       create_list_payload(message)
@@ -119,17 +119,23 @@ class Whatsapp::Providers::BaseService
     end
   end
 
+  # [ALPHNOLOGY] Bots send flows as input_select messages carrying a `flow` attribute. flow_token
+  # correlates the nfm_reply with the send (and is required by endpoint flows); flow_action
+  # ('navigate' or 'data_exchange') and flow_action_payload ({ screen, data }) choose how it opens.
   def create_flow_payload(message)
     flow_data = message.content_attributes['flow']
 
     flow_action = {
       name: 'flow',
       parameters: {
-        flow_id: (flow_data['id'] if flow_data['id']),
+        flow_id: flow_data['id'],
         flow_name: (flow_data['name'] unless flow_data['id']),
         flow_message_version: '3',
-        flow_cta: flow_data['cta']
-      }
+        flow_cta: flow_data['cta'],
+        flow_token: flow_data['flow_token'],
+        flow_action: flow_data['flow_action'],
+        flow_action_payload: flow_data['flow_action_payload']
+      }.compact
     }
 
     create_payload('flow', message.content, JSON.generate(flow_action))
