@@ -6,8 +6,7 @@ RSpec.describe 'Calling Telegram connection API', type: :request do
   let(:account) { create(:account) }
   let(:admin) { create(:user, account: account, role: :administrator) }
   let(:agent) { create(:user, account: account, role: :agent) }
-  # Any contact can call these inboxes
-  let(:inbox) { create(:channel_api, account: account).inbox }
+  let(:inbox) { create(:channel_telegram_account, account: account).inbox }
   let(:gateway_account_id) { SecureRandom.uuid }
   let(:setup) { stub_setup(gateway_account_id) }
   let(:connection) { Calling::TelegramConnection.find_by(inbox_id: inbox.id) }
@@ -152,15 +151,19 @@ RSpec.describe 'Calling Telegram connection API', type: :request do
     expect(response).to have_http_status(:unprocessable_entity)
   end
 
-  it 'is only for administrators and for inboxes that can have Telegram calls' do
+  it 'is only for administrators and for Telegram Calls inboxes' do
     create(:inbox_member, inbox: inbox, user: agent)
     connect(user: agent)
     expect(response).to have_http_status(:unauthorized)
 
-    web = create(:inbox, account: account)
-    post "/api/v1/accounts/#{account.id}/inboxes/#{web.id}/telegram_calling",
-         params: { phone_number: '+15550100123' }, headers: admin.create_new_auth_token, as: :json
-    expect(response).to have_http_status(:unprocessable_entity)
+    [create(:inbox, account: account), *%i[channel_api channel_telegram].map { |channel| create(channel, account: account).inbox }].each do |other|
+      url = "/api/v1/accounts/#{account.id}/inboxes/#{other.id}"
+      get url, headers: admin.create_new_auth_token, as: :json
+      expect(response.parsed_body).not_to have_key('telegram_calling_available')
+
+      post "#{url}/telegram_calling", params: { phone_number: '+15550100123' }, headers: admin.create_new_auth_token, as: :json
+      expect(response).to have_http_status(:unprocessable_entity)
+    end
   end
 
   it 'is not offered while the account or the installation has it off' do

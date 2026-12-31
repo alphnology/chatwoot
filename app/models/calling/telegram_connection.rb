@@ -53,9 +53,9 @@ class Calling::TelegramConnection < ApplicationRecord
   before_destroy :release
   after_update_commit :refresh_dashboards, if: :saved_change_to_logged_in?
 
-  # Calls work on inboxes whose contacts are Telegram users, or that take any contact
+  # Only the Telegram Calls channel takes calls
   def self.available_for?(inbox)
-    (inbox.telegram_account? || inbox.telegram? || inbox.api?) && available_to?(inbox.account)
+    inbox.telegram_account? && available_to?(inbox.account)
   end
 
   def self.available_to?(account)
