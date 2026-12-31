@@ -637,4 +637,44 @@ RSpec.describe Webhooks::WhatsappEventsJob do
       job.perform_now(wb_params)
     end
   end
+
+  # [ALPHNOLOGY] Community Edition routes the `calls` field to Octopus's own calling backend
+  context 'when the change is a calls webhook' do
+    let(:call_value) do
+      {
+        metadata: { phone_number_id: channel.provider_config['phone_number_id'], display_phone_number: channel.phone_number.delete('+') },
+        contacts: [{ profile: { name: 'Pablo Morales' }, wa_id: '16315553602' }],
+        calls: [{ id: 'wacid.ABGGFjFVU2AfAgo6V-Hc5eCgK5Gh', from: '16315553602', event: 'connect', direction: 'USER_INITIATED',
+                  session: { sdp_type: 'offer', sdp: 'v=0' } }]
+      }
+    end
+    let(:calls_params) do
+      { object: 'whatsapp_business_account', entry: [{ changes: [{ field: 'calls', value: call_value }] }] }.with_indifferent_access
+    end
+
+    it 'hands the call to Calling::WhatsappWebhookJob when enterprise is off' do
+      allow(ChatwootApp).to receive(:enterprise?).and_return(false)
+      allow(Whatsapp::IncomingMessageWhatsappCloudService).to receive(:new)
+
+      expect { job.perform_now(calls_params) }
+        .to have_enqueued_job(Calling::WhatsappWebhookJob).with(channel.inbox, calls_params[:entry][0][:changes][0][:value])
+      expect(Whatsapp::IncomingMessageWhatsappCloudService).not_to have_received(:new)
+    end
+
+    it 'leaves the call to the enterprise edition when it is on' do
+      allow(ChatwootApp).to receive(:enterprise?).and_return(true)
+      allow(Whatsapp::IncomingMessageWhatsappCloudService).to receive(:new).and_return(process_service)
+
+      expect { job.perform_now(calls_params) }.not_to have_enqueued_job(Calling::WhatsappWebhookJob)
+    end
+
+    it 'does not route message webhooks' do
+      allow(ChatwootApp).to receive(:enterprise?).and_return(false)
+      allow(Whatsapp::IncomingMessageWhatsappCloudService).to receive(:new).and_return(process_service)
+      calls_params[:entry][0][:changes][0][:field] = 'messages'
+
+      expect { job.perform_now(calls_params) }.not_to have_enqueued_job(Calling::WhatsappWebhookJob)
+      expect(Whatsapp::IncomingMessageWhatsappCloudService).to have_received(:new)
+    end
+  end
 end

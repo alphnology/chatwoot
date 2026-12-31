@@ -65,4 +65,38 @@ class Calling::Call < ApplicationRecord
   def active?
     ACTIVE_STATUSES.include?(status)
   end
+
+  # The SDP offer of an inbound WhatsApp call, kept while the call can still be answered
+  def sdp_offer
+    meta&.dig('sdp_offer')
+  end
+
+  # The `call` object of a voice_call message (dashboard/helper/voice.js and bubbles/VoiceCall.vue read it)
+  def push_event_data
+    {
+      id: id,
+      provider_call_id: provider_call_id,
+      provider: provider,
+      direction: direction,
+      status: status,
+      end_reason: end_reason,
+      started_at: started_at&.to_i,
+      duration_seconds: duration_seconds,
+      accepted_by_agent_id: accepted_by_agent_id,
+      accepted_by_agent_name: accepted_by_agent&.available_name,
+      transcript: transcript
+    }
+  end
+
+  # Copies the call state onto its voice_call message, whose update event refreshes the bubble and the ring
+  def sync_message!(data_changes = {})
+    return if message.blank?
+
+    data = (message.content_attributes['data'] || {}).merge(
+      'status' => status,
+      'end_reason' => end_reason,
+      'duration_seconds' => duration_seconds
+    ).merge(data_changes.stringify_keys)
+    message.update!(content_attributes: message.content_attributes.merge('data' => data))
+  end
 end

@@ -151,6 +151,8 @@ class Message < ApplicationRecord
   has_many :attachments, dependent: :destroy, autosave: true, before_add: :validate_attachments_limit
   has_one :csat_survey_response, dependent: :destroy_async
   has_many :notifications, as: :primary_actor, dependent: :destroy_async
+  # [ALPHNOLOGY] Community Edition links voice_call messages to Octopus's own Calling::Call
+  prepend Calling::MessageCall unless ChatwootApp.enterprise?
 
   # Channel builders can download attachments after inserting the message. Lock the conversation only when ready to commit.
   before_commit :set_conversation_activity, on: :create

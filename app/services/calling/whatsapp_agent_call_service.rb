@@ -1,0 +1,96 @@
+# [ALPHNOLOGY] Octopus's own calling backend (Community Edition): what an agent does with an inbound
+# WhatsApp call from the dashboard (dashboard/composables/useCallSession.js). State changes are
+# made under a row lock and only from the state they expect, so concurrent agents and webhooks can't both win.
+class Calling::WhatsappAgentCallService
+  # The call is no longer in a state the action applies to
+  class NotActionable < StandardError; end
+
+  pattr_initialize [:call!, :user!]
+
+  # Pre-accepts, then accepts, with the agent's SDP answer (user-initiated-calls.md, parts 2 and 3)
+  def accept(sdp_answer)
+    claim!
+    begin
+      graph.pre_accept(call.provider_call_id, sdp_answer)
+      graph.accept(call.provider_call_id, sdp_answer)
+    rescue Calling::WhatsappGraph::Error
+      release_claim
+      raise
+    end
+    transition!(from: 'ringing', status: 'in-progress', started_at: Time.current)
+    broadcaster.accepted
+  end
+
+  # Declines the call for everyone; the declining agent is recorded so the bubble can name them
+  def reject
+    claim!
+    begin
+      graph.reject(call.provider_call_id)
+    rescue Calling::WhatsappGraph::Error
+      release_claim
+      raise
+    end
+    transition!(from: 'ringing', status: 'rejected', end_reason: 'agent_rejected')
+    broadcaster.ended
+  end
+
+  # Stops the ring for this agent only (all their tabs); the call keeps ringing the other agents
+  def dismiss
+    return unless call.status == 'ringing'
+
+    call.message.with_lock do
+      data = call.message.content_attributes['data'] || {}
+      call.sync_message!(
+        ring_user_ids: Array(data['ring_user_ids']) - [user.id],
+        dismissed_user_ids: Array(data['dismissed_user_ids']) | [user.id]
+      )
+    end
+  end
+
+  # Hangs up an answered call; Meta's terminate webhook later adds its own timing
+  def terminate
+    raise NotActionable, I18n.t('errors.whatsapp.calls.not_answered') if call.status == 'ringing'
+    return unless call.active?
+    raise NotActionable, I18n.t('errors.voice.cannot_end_call') unless call.accepted_by_agent_id == user.id
+
+    graph.terminate(call.provider_call_id)
+    transition!(from: 'in-progress', status: 'completed', end_reason: 'agent_ended',
+                duration_seconds: (Time.current - call.started_at).to_i)
+    broadcaster.ended
+  end
+
+  private
+
+  def claim!
+    call.with_lock do
+      raise NotActionable, I18n.t('errors.whatsapp.calls.already_ended') unless call.status == 'ringing'
+      raise CustomExceptions::CallAlreadyAccepted, { agent_name: call.accepted_by_agent&.available_name } if call.accepted_by_agent_id.present?
+
+      call.update!(accepted_by_agent: user)
+    end
+  end
+
+  def release_claim
+    call.with_lock do
+      call.update!(accepted_by_agent: nil) if call.status == 'ringing' && call.accepted_by_agent_id == user.id
+    end
+  end
+
+  # Applies the change only if the call is still where this action found it, e.g. not ended by a webhook meanwhile
+  def transition!(from:, **changes)
+    call.with_lock do
+      raise NotActionable, I18n.t('errors.whatsapp.calls.already_ended') unless call.status == from
+
+      call.update!(changes)
+    end
+    call.sync_message!
+  end
+
+  def graph
+    @graph ||= Calling::WhatsappGraph.new(call.inbox.channel)
+  end
+
+  def broadcaster
+    Calling::CallBroadcaster.new(call)
+  end
+end
