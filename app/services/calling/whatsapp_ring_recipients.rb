@@ -8,6 +8,10 @@
 class Calling::WhatsappRingRecipients
   # How far back calls are read for who is on a call, in wrap-up or idle
   CALL_HISTORY_WINDOW = 1.day
+  # The dashboard pings presence every 20 seconds, the same length as the default online window, so an agent
+  # with the dashboard open briefly looks offline between pings, and longer in a background tab the browser
+  # throttles. Ringing accepts presence up to a minute old so a caller is not turned away for that.
+  RING_PRESENCE_WINDOW = 60.seconds
 
   pattr_initialize [:conversation!]
 
@@ -38,7 +42,8 @@ class Calling::WhatsappRingRecipients
   end
 
   def online_user_ids
-    OnlineStatusTracker.get_available_users(account.id).filter_map { |user_id, status| user_id.to_i if status == 'online' }
+    window = [RING_PRESENCE_WINDOW, OnlineStatusTracker::PRESENCE_DURATION].max
+    OnlineStatusTracker.get_available_users(account.id, within: window).filter_map { |user_id, status| user_id.to_i if status == 'online' }
   end
 
   def can_open_conversation?(account_user)

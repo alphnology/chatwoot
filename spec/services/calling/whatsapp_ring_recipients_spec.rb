@@ -30,6 +30,18 @@ RSpec.describe Calling::WhatsappRingRecipients do
     end
   end
 
+  it 'rings agents whose last presence ping is less than a minute old' do
+    travel 45.seconds do
+      expect(recipients.candidate_ids).to contain_exactly(first_agent.id, second_agent.id)
+    end
+  end
+
+  it 'does not ring agents whose last presence ping is more than a minute old' do
+    travel 61.seconds do
+      expect(recipients.candidate_ids).to be_empty
+    end
+  end
+
   it 'orders available agents longest idle first, agents without a recent answered call first' do
     answered_call(first_agent, ended_ago: 10.minutes)
     third_agent = create(:user, account: account, role: :agent)

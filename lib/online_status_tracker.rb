@@ -54,8 +54,9 @@ class OnlineStatusTracker
     get_available_contact_ids(account_id).index_with { |_id| 'online' }
   end
 
-  def self.get_available_users(account_id)
-    user_ids = get_available_user_ids(account_id)
+  # [ALPHNOLOGY] `within` lets a caller accept older presence than the online indicator does (call ringing)
+  def self.get_available_users(account_id, within: PRESENCE_DURATION)
+    user_ids = get_available_user_ids(account_id, within: within)
 
     return {} if user_ids.blank?
 
@@ -69,8 +70,8 @@ class OnlineStatusTracker
     availability
   end
 
-  def self.get_available_user_ids(account_id)
-    range_start = (Time.zone.now - PRESENCE_DURATION).to_i
+  def self.get_available_user_ids(account_id, within: PRESENCE_DURATION)
+    range_start = (Time.zone.now - within).to_i
     user_ids = ::Redis::Alfred.zrangebyscore(presence_key(account_id, 'User'), range_start, '+inf')
     # since we are dealing with redis items as string, casting to string
     user_ids += AccountUser.where(account_id: account_id, auto_offline: false).pluck(:user_id).map(&:to_s)
