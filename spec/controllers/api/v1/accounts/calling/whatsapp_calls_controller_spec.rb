@@ -174,6 +174,20 @@ RSpec.describe 'Calling WhatsApp calls API', type: :request do
       expect(a_request(:post, calls_url)).not_to have_been_made
     end
 
+    it 'rejects the call at Meta and records it as missed when the last agent it rang dismisses it' do
+      reject_request = stub_call_action('reject')
+      post call_url(:dismiss), headers: agent.create_new_auth_token, as: :json
+      expect(Calling::WhatsappRingStepJob).not_to have_been_enqueued
+
+      perform_enqueued_jobs(only: Calling::WhatsappRingStepJob) do
+        post call_url(:dismiss), headers: other_agent.create_new_auth_token, as: :json
+      end
+
+      expect(reject_request).to have_been_requested
+      expect(call.reload).to have_attributes(status: 'no-answer', end_reason: 'all_agents_dismissed')
+      expect(message.reload.content_attributes['data']).to include('ring_user_ids' => [], 'dismissed_user_ids' => [agent.id, other_agent.id])
+    end
+
     it 'leaves an answered call alone' do
       call.update!(status: 'in-progress', accepted_by_agent: other_agent)
 

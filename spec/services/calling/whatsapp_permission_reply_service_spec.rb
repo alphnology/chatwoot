@@ -78,6 +78,49 @@ RSpec.describe Calling::WhatsappPermissionReplyService do
     expect(last_message.content_attributes['whatsapp_call_permission_reply']).to include('context_id' => 'wacid.gBGGF4lasdnlasdHrf2Mh-o')
   end
 
+  describe 'the automatic callback permission of each call' do
+    let(:automatic) { { response: 'accept', is_permanent: false, expiration_timestamp: expiration.to_s, response_source: 'automatic' } }
+
+    def deliver_after_call(reply, id)
+      deliver(reply, context: { from: sender_number, id: "wacid.#{id}" }, id: "wamid.#{id}")
+    end
+
+    it 'is recorded once while an earlier one still holds, and extends it silently' do
+      deliver_after_call(automatic.merge(expiration_timestamp: 2.days.from_now.to_i.to_s), 'first')
+
+      expect { deliver_after_call(automatic, 'second') }.not_to change(conversation.messages, :count)
+      expect(permissions[inbox.id.to_s]['expires_at']).to eq(Time.zone.at(expiration).iso8601)
+    end
+
+    it 'is recorded again once the earlier one expired' do
+      contact.update!(additional_attributes: { 'whatsapp_call_permissions' => {
+                        inbox.id.to_s => { 'permanent' => false, 'expires_at' => 1.hour.ago.iso8601 }
+                      } })
+
+      expect { deliver_after_call(automatic, 'renewed') }.to change(conversation.messages, :count).by(1)
+    end
+
+    it 'is not recorded while calls are allowed permanently' do
+      contact.update!(additional_attributes: { 'whatsapp_call_permissions' => { inbox.id.to_s => { 'permanent' => true } } })
+
+      expect { deliver_after_call(automatic, 'permanent') }.not_to change(conversation.messages, :count)
+    end
+
+    it 'leaves an automatic revoke of no permission unrecorded' do
+      expect { deliver({ response: 'reject', response_source: 'automatic' }, context: nil) }.not_to change(conversation.messages, :count)
+    end
+  end
+
+  it 'records the contact answering a request even while a permission holds' do
+    contact.update!(additional_attributes: { 'whatsapp_call_permissions' => {
+                      inbox.id.to_s => { 'permanent' => false, 'expires_at' => 3.days.from_now.iso8601 }
+                    } })
+
+    deliver({ response: 'accept', is_permanent: false, expiration_timestamp: expiration.to_s, response_source: 'user_action' })
+
+    expect(last_message.content).to eq('Pablo Morales allowed calls for 7 days.')
+  end
+
   it 'keeps the permissions other inboxes got' do
     contact.update!(additional_attributes: { 'whatsapp_call_permissions' => { '999' => { 'permanent' => true } }, 'city' => 'Lima' })
 

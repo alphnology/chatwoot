@@ -85,6 +85,24 @@ class Calling::Call < ApplicationRecord
     ACTIVE_STATUSES.include?(status)
   end
 
+  # When an answered call ended: its start plus Meta's duration, or its last change when Meta sent no timing
+  def ended_at
+    return if active? || started_at.blank?
+
+    duration_seconds.present? ? started_at + duration_seconds.seconds : updated_at
+  end
+
+  # Agents an inbound call rang, including those who dismissed it (the voice_call message data)
+  def rung_user_ids
+    data = message&.content_attributes&.dig('data') || {}
+    Array(data['ring_user_ids']) | Array(data['dismissed_user_ids'])
+  end
+
+  # Agents an inbound call still rings for
+  def ringing_user_ids
+    Array(message&.content_attributes&.dig('data', 'ring_user_ids'))
+  end
+
   def pending_provider_call_id?
     provider_call_id.start_with?(PENDING_PROVIDER_CALL_ID_PREFIX)
   end

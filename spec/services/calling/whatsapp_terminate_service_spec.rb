@@ -51,6 +51,24 @@ RSpec.describe Calling::WhatsappTerminateService do
     expect(ActionCableBroadcastJob).to have_been_enqueued.with(anything, 'voice_call.ended', hash_including(status: 'no-answer'))
   end
 
+  it 'follows a call nobody answered with the missed-call message once, even when Meta repeats the terminate' do
+    channel.update!(provider_config: channel.provider_config.merge('missed_call_message_enabled' => true, 'missed_call_message' => 'Missed you'))
+
+    perform(missed_payload)
+    perform(missed_payload)
+
+    expect(conversation.messages.template.pluck(:content)).to eq(['Missed you'])
+  end
+
+  it 'does not follow an answered call with the missed-call message' do
+    channel.update!(provider_config: channel.provider_config.merge('missed_call_message_enabled' => true))
+    call.update!(status: 'in-progress', accepted_by_agent: agent, started_at: 2.minutes.ago)
+
+    perform(answered_payload)
+
+    expect(conversation.messages.template).to be_empty
+  end
+
   it 'records a failed call with its error' do
     webhook_value = value.merge(errors: [{ code: 138_002, message: 'Concurrent call limit', href: 'https://example.com' }])
 

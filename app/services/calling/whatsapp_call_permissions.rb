@@ -14,11 +14,28 @@ class Calling::WhatsappCallPermissions
     end
   end
 
+  # Whether the stored permission still allows calls: permanent, without a known expiry, or not yet expired
+  def active?
+    permission = stored
+    return false if permission.blank?
+    return true if permission['permanent'] == true || permission['expires_at'].blank?
+
+    Time.zone.parse(permission['expires_at']) > Time.current
+  end
+
+  def permanent?
+    stored&.dig('permanent') == true
+  end
+
   def clear!
     update! { |permissions| permissions.delete(inbox.id.to_s) }
   end
 
   private
+
+  def stored
+    (contact.additional_attributes || {}).dig(ATTRIBUTE, inbox.id.to_s)
+  end
 
   def update!
     contact.with_lock do

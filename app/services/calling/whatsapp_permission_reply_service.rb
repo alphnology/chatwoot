@@ -15,9 +15,14 @@ class Calling::WhatsappPermissionReplyService
 
   pattr_initialize [:conversation!, :message_payload!]
 
-  # Returns the activity message, whose source id is the reply's message id
+  # Returns the activity message, whose source id is the reply's message id. Meta's automatic replies are
+  # recorded only when they change what the contact allows: every call the contact places renews the
+  # callback permission, which is stored silently while an earlier one still holds.
   def perform
+    notable = notable_change?
     accepted? ? grant : permissions.clear!
+    return unless notable
+
     conversation.messages.create!(
       account_id: conversation.account_id,
       inbox_id: conversation.inbox_id,
@@ -48,6 +53,14 @@ class Calling::WhatsappPermissionReplyService
 
   def expires_at
     Time.zone.at(reply[:expiration_timestamp].to_i) if reply[:expiration_timestamp].present?
+  end
+
+  # A contact's own answer always is; an automatic one when calls become allowed, permanent or no longer allowed
+  def notable_change?
+    return true unless automatic?
+    return permissions.active? unless accepted?
+
+    !permissions.active? || (permanent? && !permissions.permanent?)
   end
 
   def grant

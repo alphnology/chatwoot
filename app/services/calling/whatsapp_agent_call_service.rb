@@ -34,17 +34,13 @@ class Calling::WhatsappAgentCallService
     broadcaster.ended
   end
 
-  # Stops the ring for this agent only (all their tabs); the call keeps ringing the other agents
+  # Stops the ring for this agent only (all their tabs); the call keeps ringing the other agents. When nobody
+  # is left ringing, the next ring step runs now: it rings the next agent or ends the call as missed.
   def dismiss
     return unless call.status == 'ringing'
 
-    call.message.with_lock do
-      data = call.message.content_attributes['data'] || {}
-      call.sync_message!(
-        ring_user_ids: Array(data['ring_user_ids']) - [user.id],
-        dismissed_user_ids: Array(data['dismissed_user_ids']) | [user.id]
-      )
-    end
+    last_ringing = remove_from_ring
+    Calling::WhatsappRingService.new(call: call).advance_now if last_ringing && call.incoming?
   end
 
   # Hangs up an answered call, or a call the agent placed that still rings (cancelled, so it ends unanswered);
@@ -60,6 +56,16 @@ class Calling::WhatsappAgentCallService
   end
 
   private
+
+  # Takes the agent off the call's ring; returns whether they were the last agent it still rang
+  def remove_from_ring
+    call.message.with_lock do
+      ringing = call.ringing_user_ids
+      dismissed = Array(call.message.content_attributes.dig('data', 'dismissed_user_ids'))
+      call.sync_message!(ring_user_ids: ringing - [user.id], dismissed_user_ids: dismissed | [user.id])
+      ringing == [user.id]
+    end
+  end
 
   def end_changes
     return { from: 'ringing', status: 'no-answer', end_reason: 'agent_cancelled' } if call.status == 'ringing'

@@ -77,9 +77,11 @@ class Calling::CallBroadcaster
     }
   end
 
-  # Inbox members and administrators, as ActionCableListener reaches a conversation's agents
+  # Inbox members and administrators, as ActionCableListener reaches a conversation's agents, and the agents
+  # the call rang, who can also reach it through the conversation's team
   def inbox_user_tokens
-    (call.inbox.members.pluck(:pubsub_token) + call.account.administrators.pluck(:pubsub_token)).uniq
+    (call.inbox.members.pluck(:pubsub_token) + call.account.administrators.pluck(:pubsub_token) +
+      User.where(id: call.rung_user_ids).pluck(:pubsub_token)).uniq
   end
 
   def initiator_tokens

@@ -12,10 +12,15 @@ class Calling::WhatsappCallContactService < Whatsapp::IncomingMessageBaseService
   def perform
     processed_params
     set_contact
-    return if @contact.blank? || @contact.blocked?
+    return if @contact.blank? || blocked_caller?
 
     set_conversation
     @conversation
+  end
+
+  # A blocked contact's call is turned away without being recorded
+  def blocked_caller?
+    @contact.present? && @contact.blocked?
   end
 
   # The caller identifiers sit on the call where a message carries them

@@ -49,7 +49,7 @@ class Api::V1::Accounts::Calling::InboxSettingsController < Api::V1::Accounts::C
     render_inbox
   end
 
-  # Every eligible agent rings at once whatever the saved strategy, ring step and assignee preference
+  # Routing settings Calling::WhatsappRingService rings inbound calls by
   def call_routing
     changes = call_routing_changes
     hours_applied = channel.business_hours_calls_enabled?

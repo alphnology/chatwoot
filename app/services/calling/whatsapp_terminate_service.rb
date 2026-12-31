@@ -30,10 +30,16 @@ class Calling::WhatsappTerminateService
     end
     call.sync_message!
     # A call the agent already rejected or ended was broadcast then; this only adds Meta's numbers
-    Calling::CallBroadcaster.new(call).ended if was_active
+    announce_end(call) if was_active
   end
 
   private
+
+  # An inbound call nobody answered is also followed by the inbox's missed-call message
+  def announce_end(call)
+    Calling::CallBroadcaster.new(call).ended
+    Calling::WhatsappMissedCallReplyService.new(call: call).perform
+  end
 
   def finish(call)
     call.status = final_status(call)

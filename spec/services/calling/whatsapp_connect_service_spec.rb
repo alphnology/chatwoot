@@ -168,15 +168,124 @@ RSpec.describe Calling::WhatsappConnectService do
   end
 
   context 'when no agent can take the call' do
-    it 'rejects the call at Meta and records it as missed with nobody available' do
-      reject_request = stub_request(:post, calls_url).with(body: hash_including(action: 'reject'))
-                                                     .to_return(status: 200, body: { success: true }.to_json,
-                                                                headers: { 'Content-Type' => 'application/json' })
+    let!(:reject_request) do
+      stub_request(:post, calls_url).with(body: hash_including(action: 'reject'))
+                                    .to_return(status: 200, body: { success: true }.to_json, headers: { 'Content-Type' => 'application/json' })
+    end
 
+    it 'rejects the call at Meta and records it as missed with nobody available' do
       perform
 
       expect(reject_request).to have_been_requested
       expect(Calling::Call.last).to have_attributes(status: 'no-answer', end_reason: 'no_agents_available')
+      expect(Calling::WhatsappRingStepJob).not_to have_been_enqueued
+    end
+
+    it 'follows the missed call with the inbox missed-call message' do
+      channel.update!(provider_config: channel.provider_config.merge('missed_call_message_enabled' => true,
+                                                                     'missed_call_message' => 'Sorry we missed you'))
+
+      perform
+
+      expect(Calling::Call.last.conversation.messages.template.last).to have_attributes(content: 'Sorry we missed you')
+    end
+  end
+
+  context 'when every agent who could take the call is busy' do
+    before do
+      bring_online(agent)
+      create(:calling_call, conversation: create(:conversation, account: account, inbox: inbox), accepted_by_agent: agent,
+                            status: 'in-progress', started_at: 1.minute.ago)
+    end
+
+    it 'keeps the caller waiting without ringing anyone and checks again shortly' do
+      freeze_time do
+        perform
+
+        call = Calling::Call.find_by(provider_call_id: call_id)
+        expect(call).to have_attributes(status: 'ringing')
+        expect(call.message.content_attributes['data']['ring_user_ids']).to eq([])
+        expect(Calling::WhatsappRingStepJob).to have_been_enqueued.with(call.id, 1).at(5.seconds.from_now)
+      end
+      expect(a_request(:post, calls_url)).not_to have_been_made
+    end
+  end
+
+  context 'when the inbox rings one agent at a time' do
+    let(:idle_agent) { create(:user, account: account, role: :agent) }
+
+    before do
+      channel.update!(provider_config: channel.provider_config.merge('ring_strategy' => 'sequential', 'ring_step_seconds' => 15))
+      create(:inbox_member, inbox: inbox, user: idle_agent)
+      [agent, idle_agent].each { |user| bring_online(user) }
+      create(:calling_call, conversation: create(:conversation, account: account, inbox: inbox), accepted_by_agent: agent,
+                            status: 'completed', started_at: 5.minutes.ago, duration_seconds: 60)
+    end
+
+    it 'rings the longest-idle agent alone and schedules the next agent' do
+      freeze_time do
+        perform
+
+        call = Calling::Call.find_by(provider_call_id: call_id)
+        expect(call.message.content_attributes['data']['ring_user_ids']).to eq([idle_agent.id])
+        expect(ActionCableBroadcastJob).to have_been_enqueued.with([idle_agent.pubsub_token], 'voice_call.incoming', anything)
+        expect(Calling::WhatsappRingStepJob).to have_been_enqueued.with(call.id, 1).at(15.seconds.from_now)
+      end
+    end
+  end
+
+  context 'when a returning caller has an assignee' do
+    let(:other_agent) { create(:user, account: account, role: :agent) }
+    let(:contact) { create(:contact, account: account, phone_number: '+16315553602') }
+    let(:contact_inbox) { create(:contact_inbox, contact: contact, inbox: inbox, source_id: '16315553602') }
+    let!(:conversation) do
+      create(:conversation, account: account, inbox: inbox, contact: contact, contact_inbox: contact_inbox, assignee: agent)
+    end
+
+    before do
+      create(:inbox_member, inbox: inbox, user: other_agent)
+      [agent, other_agent].each { |user| bring_online(user) }
+      create(:message, conversation: conversation, account: account, inbox: inbox, message_type: :incoming)
+    end
+
+    it 'rings the assignee alone first' do
+      perform
+
+      call = Calling::Call.find_by(provider_call_id: call_id)
+      expect(call.conversation).to eq(conversation)
+      expect(call.message.content_attributes['data']['ring_user_ids']).to eq([agent.id])
+      expect(call.ring_state).to include('phase' => 'assignee', 'assignee_id' => agent.id)
+      expect(Calling::WhatsappRingStepJob).to have_been_enqueued.with(call.id, 1)
+    end
+
+    it 'rings everyone when the inbox does not ring the assignee first' do
+      channel.update!(provider_config: channel.provider_config.merge('assignee_rings_first' => false))
+
+      perform
+
+      expect(Calling::Call.last.message.content_attributes['data']['ring_user_ids']).to contain_exactly(agent.id, other_agent.id)
+    end
+  end
+
+  context 'when the caller is a blocked contact' do
+    let!(:contact) { create(:contact, account: account, phone_number: '+16315553602', blocked: true) }
+
+    before do
+      create(:contact_inbox, contact: contact, inbox: inbox, source_id: '16315553602')
+      bring_online(agent)
+    end
+
+    it 'rejects the call at Meta without ringing or recording anything' do
+      reject_request = stub_request(:post, calls_url).with(body: hash_including(action: 'reject'))
+                                                     .to_return(status: 200, body: { success: true }.to_json,
+                                                                headers: { 'Content-Type' => 'application/json' })
+
+      expect { perform }.not_to change(Calling::Call, :count)
+
+      expect(reject_request).to have_been_requested
+      expect(Message.where(content_type: :voice_call)).to be_empty
+      expect(Conversation.where(contact: contact)).to be_empty
+      expect(ActionCableBroadcastJob).not_to have_been_enqueued.with(anything, 'voice_call.incoming', anything)
     end
   end
 end
