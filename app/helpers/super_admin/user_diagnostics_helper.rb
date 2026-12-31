@@ -15,7 +15,7 @@ module SuperAdmin::UserDiagnosticsHelper
   # Available only on accounts with the SLA feature.
   SLA_PUSH_TYPES = %i[sla_missed_first_response sla_missed_next_response sla_missed_resolution].freeze
   CALL_PUSH_TYPES = %i[voice_call_missed].freeze
-  CALL_FEATURES = %w[channel_voice mobile_voice_push].freeze
+  CALL_FEATURES = %w[channel_voice telegram_calls].freeze
   # Subscription attributes rendered on the page. Excludes push_token, device_id and web push keys.
   DEVICE_DETAIL_KEYS = %w[devicePlatform deviceName brandName apiLevel buildNumber].freeze
 
@@ -43,7 +43,8 @@ module SuperAdmin::UserDiagnosticsHelper
   end
 
   def calls_enabled?(setting)
-    setting.account.present? && CALL_FEATURES.all? { |feature| setting.account.feature_enabled?(feature) }
+    setting.account.present? && setting.account.feature_enabled?('mobile_voice_push') &&
+      CALL_FEATURES.any? { |feature| setting.account.feature_enabled?(feature) }
   end
 
   def unavailable_reason(type)

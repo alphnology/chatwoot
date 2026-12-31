@@ -47,6 +47,7 @@ class Calling::InboundCallService
   end
 
   def record_call(conversation, status:, end_reason: nil, ring_user_ids: [], ring_state: {})
+    conversation.call_ringing = true # Until the call is answered or ends (Calling::Call#assign_conversation)
     ActiveRecord::Base.transaction do
       message = create_message(conversation, status, end_reason, ring_user_ids)
       Calling::Call.create!(

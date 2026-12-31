@@ -5,6 +5,7 @@ import InboxesAPI from '../../api/inboxes';
 import WebChannel from '../../api/channel/webChannel';
 import FBChannel from '../../api/channel/fbChannel';
 import TwilioChannel from '../../api/channel/twilioChannel';
+import TelegramAccountChannel from '../../api/channel/telegramAccountChannel';
 import WhatsappChannel from '../../api/channel/whatsappChannel';
 import { throwErrorMessage } from '../utils/api';
 import { isSendableTemplate } from '@chatwoot/utils';
@@ -223,6 +224,17 @@ export const actions = {
     } catch (error) {
       commit(types.default.SET_INBOXES_UI_FLAG, { isCreating: false });
       throw error;
+    }
+  },
+  createTelegramAccountChannel: async ({ commit }, params) => {
+    commit(types.default.SET_INBOXES_UI_FLAG, { isCreating: true });
+    try {
+      const response = await TelegramAccountChannel.create(params);
+      commit(types.default.ADD_INBOXES, response.data);
+      sendAnalyticsEvent('telegram_calls');
+      return response.data;
+    } finally {
+      commit(types.default.SET_INBOXES_UI_FLAG, { isCreating: false });
     }
   },
   createFBChannel: async ({ commit }, params) => {

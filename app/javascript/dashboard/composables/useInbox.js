@@ -79,6 +79,10 @@ export const useInbox = (inboxId = null) => {
     return channelType.value === INBOX_TYPES.EMAIL;
   });
 
+  const isATelegramAccountChannel = computed(() => {
+    return channelType.value === INBOX_TYPES.TELEGRAM_ACCOUNT;
+  });
+
   const isATelegramChannel = computed(() => {
     return channelType.value === INBOX_TYPES.TELEGRAM;
   });
@@ -148,6 +152,7 @@ export const useInbox = (inboxId = null) => {
     isALineChannel,
     isAPIInbox,
     isASmsInbox,
+    isATelegramAccountChannel,
     isATelegramChannel,
     isATwilioChannel,
     isATwilioSMSChannel,

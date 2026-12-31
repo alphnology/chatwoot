@@ -12,9 +12,10 @@ FactoryBot.define do
   end
 
   factory :calling_telegram_connection, class: 'Calling::TelegramConnection' do
-    inbox { association(:channel_api).inbox }
+    inbox { association(:channel_telegram_account).inbox }
     account { inbox.account }
-    api_token { 'gateway-token' }
+    sequence(:phone_number) { |n| format('+1555%07d', n) }
+    logged_in { true }
     gateway_account_id { SecureRandom.uuid }
     gateway_account_name { 'Support line' }
     webhook_id { SecureRandom.uuid }

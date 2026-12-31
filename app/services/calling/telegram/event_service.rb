@@ -1,6 +1,6 @@
 # [ALPHNOLOGY] Octopus's own calling backend (Community Edition): applies one event of the voice gateway to the
-# inbox's calls. Events carry no personal details and can arrive late, repeated or out of order, so a call is
-# read from the gateway's API and only changed from a state the event applies to.
+# inbox's calls or login. Events carry no personal details and can arrive late, repeated or out of order, so a call
+# or login is read from the gateway's API and a call only changed from a state the event applies to.
 class Calling::Telegram::EventService
   # What a call becomes when the gateway reports its end
   FINAL_STATUSES = { 'in-progress' => 'completed', 'ringing' => 'no-answer' }.freeze
@@ -10,6 +10,7 @@ class Calling::Telegram::EventService
   pattr_initialize [:connection!, :event!]
 
   def perform
+    return connection.refresh_login if event['type'] == Calling::Telegram::Gateway::LOGIN_EVENT
     return receive_call if event['type'] == 'call.incoming'
     return if call.blank?
 

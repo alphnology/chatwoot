@@ -200,6 +200,7 @@ Rails.application.routes.draw do
           resources :dashboard_apps, only: [:index, :show, :create, :update, :destroy]
           namespace :channels do
             resource :twilio_channel, only: [:create]
+            resource :telegram_account_channel, only: [:create] unless ChatwootApp.enterprise?
           end
           resources :conversations, only: [:index, :create, :show, :update, :destroy] do
             collection do
@@ -418,6 +419,9 @@ Rails.application.routes.draw do
               patch :call_routing, on: :member, controller: 'calling/inbox_settings'
               post :telegram_calling, on: :member, to: 'calling/telegram_connections#create'
               delete :telegram_calling, on: :member, to: 'calling/telegram_connections#destroy'
+              get 'telegram_calling/login', on: :member, to: 'calling/telegram_logins#show'
+              post 'telegram_calling/login', on: :member, to: 'calling/telegram_logins#create'
+              patch 'telegram_calling/login', on: :member, to: 'calling/telegram_logins#update'
               get :whatsapp_call_hours, on: :member, to: 'calling/call_hours#show'
               patch :whatsapp_call_hours, on: :member, to: 'calling/call_hours#update'
             end

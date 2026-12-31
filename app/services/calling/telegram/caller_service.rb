@@ -1,6 +1,8 @@
 # [ALPHNOLOGY] Octopus's own calling backend (Community Edition): the contact and conversation of a Telegram
 # caller, found or created with the rules Telegram::IncomingMessageService uses for messages.
 class Calling::Telegram::CallerService
+  include ::Telegram::ContactIdentifier
+
   # gateway_call: the call as the gateway's API returns it
   pattr_initialize [:inbox!, :gateway_call!]
 
@@ -12,7 +14,7 @@ class Calling::Telegram::CallerService
     conversations = contact_inbox.conversations
     existing = inbox.lock_to_single_conversation ? conversations.last : conversations.where.not(status: :resolved).last
     existing || Conversation.create!(
-      account_id: inbox.account_id, inbox_id: inbox.id, contact_id: contact.id, contact_inbox_id: contact_inbox.id,
+      account_id: inbox.account_id, inbox_id: inbox.id, contact_id: contact.id, contact_inbox_id: contact_inbox.id, call_ringing: true,
       # Lets agents reply through the bot, once the caller has started it
       additional_attributes: inbox.telegram? ? { chat_id: telegram_id } : {}
     )
@@ -33,8 +35,12 @@ class Calling::Telegram::CallerService
   def contact_inbox
     @contact_inbox ||= ContactInboxWithContactBuilder.new(
       source_id: telegram_id.to_s, inbox: inbox,
-      contact_attributes: { name: caller_details&.dig('name').presence || unnamed, additional_attributes: telegram_attributes }
-    ).perform
+      contact_attributes: {
+        name: caller_details&.dig('name').presence || unnamed,
+        identifier: telegram_identifier(telegram_id),
+        additional_attributes: telegram_attributes
+      }
+    ).perform.tap { |contact_inbox| identify_telegram_contact(contact_inbox.contact, telegram_id) }
   end
 
   def telegram_id

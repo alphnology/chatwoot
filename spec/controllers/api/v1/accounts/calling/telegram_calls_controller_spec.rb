@@ -19,9 +19,8 @@ RSpec.describe 'Calling Telegram calls API', type: :request do
   end
   let(:gateway_path) { "calls/#{call.provider_call_id}" }
 
-  around { |example| with_modified_env(TELEGRAM_CALLING_GATEWAY_URL: VoiceGatewayHelpers::GATEWAY_URL) { example.run } }
-
   before do
+    configure_gateway
     skip 'Telegram calls are for the Community Edition' if ChatwootApp.enterprise?
     [agent, other_agent].each { |user| create(:inbox_member, inbox: inbox, user: user) }
     stub_gateway(:get, gateway_path, gateway_call(call.provider_call_id))

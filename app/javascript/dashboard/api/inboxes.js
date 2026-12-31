@@ -89,11 +89,23 @@ class Inboxes extends CacheEnabledApiClient {
     return axios.post(`${this.url}/${inboxId}/disable_whatsapp_calling`);
   }
 
-  connectTelegramCalling(inboxId, apiToken, gatewayAccountId) {
+  connectTelegramCalling(inboxId, phoneNumber) {
     return axios.post(`${this.url}/${inboxId}/telegram_calling`, {
-      api_token: apiToken,
-      gateway_account_id: gatewayAccountId,
+      phone_number: phoneNumber,
     });
+  }
+
+  getTelegramLogin(inboxId) {
+    return axios.get(`${this.url}/${inboxId}/telegram_calling/login`);
+  }
+
+  requestTelegramCode(inboxId) {
+    return axios.post(`${this.url}/${inboxId}/telegram_calling/login`);
+  }
+
+  // secret: { login_code } or { password }
+  submitTelegramLogin(inboxId, secret) {
+    return axios.patch(`${this.url}/${inboxId}/telegram_calling/login`, secret);
   }
 
   disconnectTelegramCalling(inboxId) {

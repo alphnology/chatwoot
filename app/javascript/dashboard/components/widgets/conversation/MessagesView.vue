@@ -303,9 +303,13 @@ export default {
         }
         return '';
       }
+      if (this.isATelegramAccountChannel) {
+        return this.$t('CONVERSATION.CALLS_ONLY');
+      }
       return this.$t('CONVERSATION.CANNOT_REPLY');
     },
     replyWindowLink() {
+      if (this.isATelegramAccountChannel) return '';
       if (this.isAFacebookInbox || this.isAnInstagramChannel) {
         return REPLY_POLICY.FACEBOOK;
       }
@@ -321,6 +325,7 @@ export default {
       return '';
     },
     replyWindowLinkText() {
+      if (this.isATelegramAccountChannel) return '';
       if (
         this.isAWhatsAppChannel ||
         this.isAFacebookInbox ||

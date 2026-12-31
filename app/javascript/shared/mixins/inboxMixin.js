@@ -65,6 +65,9 @@ export default {
     isAnEmailChannel() {
       return this.channelType === INBOX_TYPES.EMAIL;
     },
+    isATelegramAccountChannel() {
+      return this.channelType === INBOX_TYPES.TELEGRAM_ACCOUNT;
+    },
     isATelegramChannel() {
       return this.channelType === INBOX_TYPES.TELEGRAM;
     },

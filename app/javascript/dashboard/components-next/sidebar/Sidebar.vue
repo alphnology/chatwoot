@@ -10,7 +10,7 @@ import { useStore } from 'vuex';
 import { useI18n } from 'vue-i18n';
 import { useSidebarKeyboardShortcuts } from './useSidebarKeyboardShortcuts';
 import { vOnClickOutside } from '@vueuse/components';
-import { FEATURE_FLAGS } from 'dashboard/featureFlags';
+import { CALL_FEATURES, FEATURE_FLAGS } from 'dashboard/featureFlags';
 import { useWindowSize, useEventListener } from '@vueuse/core';
 
 import Button from 'dashboard/components-next/button/Button.vue';
@@ -86,9 +86,8 @@ const isCallsAvailable = computed(
   () =>
     isOnChatwootCloud.value ||
     isEnterprise ||
-    isFeatureEnabledonAccount.value(
-      accountId.value,
-      FEATURE_FLAGS.CHANNEL_VOICE
+    CALL_FEATURES.some(flag =>
+      isFeatureEnabledonAccount.value(accountId.value, flag)
     )
 );
 

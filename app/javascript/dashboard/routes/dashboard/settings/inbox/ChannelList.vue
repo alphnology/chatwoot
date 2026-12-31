@@ -93,6 +93,18 @@ const channelList = computed(() => {
     });
   }
 
+  if (
+    window.chatwootConfig?.telegramCallsConfigured &&
+    enabledFeatures.value.telegram_calls
+  ) {
+    channels.push({
+      key: 'telegram_calls',
+      title: t('INBOX_MGMT.ADD.AUTH.CHANNEL.TELEGRAM_CALLS.TITLE'),
+      description: t('INBOX_MGMT.ADD.AUTH.CHANNEL.TELEGRAM_CALLS.DESCRIPTION'),
+      icon: 'i-woot-telegram-voice',
+    });
+  }
+
   channels.push({
     key: 'voice',
     title: t('INBOX_MGMT.ADD.AUTH.CHANNEL.VOICE.TITLE'),

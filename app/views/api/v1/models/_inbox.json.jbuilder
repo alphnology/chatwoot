@@ -207,7 +207,8 @@ if Calling::TelegramConnection.available_for?(resource)
   connection = resource.telegram_calling_connection
   json.voice_enabled connection.present?
   if connection.present?
-    json.telegram_calling_account connection.gateway_account_name
+    json.telegram_calling_account connection.phone_number || connection.gateway_account_name
+    json.reauthorization_required !connection.logged_in?
     json.inbound_calls_enabled connection.inbound_calls_enabled?
     json.recording_enabled connection.recording_enabled?
     json.transcription_enabled connection.transcription_enabled?

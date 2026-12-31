@@ -650,6 +650,23 @@
   type: secret
 # ------- End of TikTok Channel Related Config ------- #
 
+# ------- Telegram Calls Related Config ------- #
+# [ALPHNOLOGY] The Cotorra voice gateway (Calling::Telegram::Gateway)
+- name: TELEGRAM_CALLING_GATEWAY_URL
+  display_title: 'Cotorra address'
+  description: 'Where this server reaches the Cotorra voice gateway, for example http://127.0.0.1:8080. Outside a private network it must use https.'
+  locked: false
+- name: TELEGRAM_CALLING_GATEWAY_TOKEN
+  display_title: 'Cotorra access token'
+  description: 'A token of that gateway for this server alone. Accounts never see it.'
+  locked: false
+  type: secret
+- name: TELEGRAM_CALLING_WEBHOOK_BASE_URL
+  display_title: 'Address for call events'
+  description: 'Where the gateway reaches this server. Leave it empty if it can use the address in FRONTEND_URL.'
+  locked: false
+# ------- End of Telegram Calls Related Config ------- #
+
 # ------- OG Image Related Config ------- #
 - name: OG_IMAGE_CDN_URL
   display_title: 'OG Image CDN URL'

@@ -6,7 +6,8 @@ import { useAlert } from 'dashboard/composables';
 import InboxesAPI from 'dashboard/api/inboxes';
 import NextInput from 'dashboard/components-next/input/Input.vue';
 import NextButton from 'dashboard/components-next/button/Button.vue';
-import Select from 'dashboard/components-next/select/Select.vue';
+import { INBOX_TYPES } from 'dashboard/helper/inbox';
+import TelegramLogin from '../components/TelegramLogin.vue';
 import CallSettingsSection from './calls/CallSettingsSection.vue';
 import CallSettingsOption from './calls/CallSettingsOption.vue';
 import CallWhoRings from './calls/CallWhoRings.vue';
@@ -39,30 +40,21 @@ const { form, isSaving, isDirty, save } = useCallSettingsForm(
 );
 
 const isConnected = computed(() => !!props.inbox.voice_enabled);
+const isLoggedOut = computed(() => !!props.inbox.reauthorization_required);
+// This inbox is its Telegram account: deleting the inbox is what logs it out
+const isOwnChannel = computed(
+  () => props.inbox.channel_type === INBOX_TYPES.TELEGRAM_ACCOUNT
+);
 const isReplacing = ref(false);
 const isConnecting = ref(false);
-const apiToken = ref('');
-// Filled when the token reaches several Telegram accounts
-const accounts = ref([]);
-const accountId = ref('');
-const accountOptions = computed(() =>
-  accounts.value.map(({ id, name }) => ({ value: id, label: name }))
-);
-const canConnect = computed(
-  () => !!apiToken.value.trim() && (!accounts.value.length || !!accountId.value)
-);
+const phoneNumber = ref('');
+const reload = () =>
+  store.dispatch('inboxes/getItem', props.inbox.id).catch(() => {});
 
-const resetAccounts = () => {
-  accounts.value = [];
-  accountId.value = '';
-};
-// Another token reaches other accounts
-watch(apiToken, resetAccounts);
 watch(
   () => props.inbox.id,
   () => {
-    apiToken.value = '';
-    resetAccounts();
+    phoneNumber.value = '';
     isReplacing.value = false;
   }
 );
@@ -71,13 +63,11 @@ const changeConnection = async request => {
   isConnecting.value = true;
   try {
     await request();
-    apiToken.value = '';
+    phoneNumber.value = '';
     isReplacing.value = false;
-    await store.dispatch('inboxes/getItem', props.inbox.id).catch(() => {});
-    useAlert(t('INBOX_MGMT.EDIT.API.SUCCESS_MESSAGE'));
+    await reload();
   } catch (error) {
     const { data } = error?.response || {};
-    accounts.value = data?.accounts || [];
     useAlert(
       data?.message || data?.error || t('INBOX_MGMT.EDIT.API.ERROR_MESSAGE')
     );
@@ -88,14 +78,15 @@ const changeConnection = async request => {
 
 const connect = () =>
   changeConnection(() =>
-    InboxesAPI.connectTelegramCalling(
-      props.inbox.id,
-      apiToken.value.trim(),
-      accountId.value
-    )
+    InboxesAPI.connectTelegramCalling(props.inbox.id, phoneNumber.value)
   );
 const disconnect = () =>
   changeConnection(() => InboxesAPI.disconnectTelegramCalling(props.inbox.id));
+
+const onLoggedIn = async () => {
+  await reload();
+  useAlert(t('INBOX_MGMT.ADD.TELEGRAM_LOGIN.CONNECTED'));
+};
 </script>
 
 <template>
@@ -106,11 +97,21 @@ const disconnect = () =>
       :title="label('TELEGRAM.TITLE')"
       :description="label('TELEGRAM.DESCRIPTION')"
     >
+      <TelegramLogin
+        v-if="isConnected && isLoggedOut && !isReplacing"
+        :inbox-id="inbox.id"
+        :phone-number="inbox.telegram_calling_account"
+        @connected="onLoggedIn"
+        @change-number="isReplacing = true"
+      />
       <div
-        v-if="isConnected"
+        v-else-if="isConnected"
         class="flex flex-wrap items-center gap-2 text-body-main"
       >
-        <span class="px-2 py-0.5 rounded-md bg-n-teal-3 text-n-teal-11 text-sm">
+        <span
+          v-if="!isLoggedOut"
+          class="px-2 py-0.5 rounded-md bg-n-teal-3 text-n-teal-11 text-sm"
+        >
           {{ label('CALLING.CONNECTED') }}
         </span>
         <span class="text-n-slate-12">
@@ -123,6 +124,8 @@ const disconnect = () =>
           @click="isReplacing = !isReplacing"
         />
         <NextButton
+          v-if="!isOwnChannel"
+          v-tooltip.top="label('TELEGRAM.DISCONNECT_HELP')"
           :label="label('TELEGRAM.DISCONNECT')"
           :is-loading="isConnecting && !isReplacing"
           link
@@ -137,28 +140,18 @@ const disconnect = () =>
         @submit.prevent="connect"
       >
         <NextInput
-          v-model="apiToken"
-          type="password"
+          v-model="phoneNumber"
+          type="tel"
           autocomplete="off"
-          :label="label('TELEGRAM.TOKEN')"
-          :message="label('TELEGRAM.TOKEN_HELP')"
+          :label="t('INBOX_MGMT.ADD.TELEGRAM_CALLS.PHONE_LABEL')"
+          :placeholder="t('INBOX_MGMT.ADD.TELEGRAM_CALLS.PHONE_PLACEHOLDER')"
+          :message="t('INBOX_MGMT.ADD.TELEGRAM_CALLS.PHONE_HELP')"
         />
-        <label
-          v-if="accounts.length"
-          class="flex items-center gap-2 mb-0 text-body-main text-n-slate-12"
-        >
-          {{ label('TELEGRAM.ACCOUNT') }}
-          <Select
-            v-model="accountId"
-            :options="accountOptions"
-            :aria-label="label('TELEGRAM.ACCOUNT')"
-          />
-        </label>
         <div class="flex justify-end">
           <NextButton
             type="submit"
             :label="label('TELEGRAM.CONNECT')"
-            :disabled="!canConnect"
+            :disabled="!phoneNumber.trim()"
             :is-loading="isConnecting"
             sm
           />

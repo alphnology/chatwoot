@@ -13,6 +13,14 @@ describe('useChannelIcon', () => {
     expect(icon).toBe('i-woot-messenger');
   });
 
+  it('returns the calls glyph for a Telegram Calls channel', () => {
+    const inbox = { channel_type: 'Channel::TelegramAccount' };
+    expect(useChannelIcon(inbox).value).toBe('i-woot-telegram-voice');
+    expect(useChannelIcon({ ...inbox, voice_enabled: true }).value).toBe(
+      'i-woot-telegram-voice'
+    );
+  });
+
   it('returns correct icon for WhatsApp channel', () => {
     const inbox = { channel_type: 'Channel::Whatsapp' };
     const { value: icon } = useChannelIcon(inbox);

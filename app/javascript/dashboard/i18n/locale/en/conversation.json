@@ -69,6 +69,7 @@
     "LOADING_CONVERSATIONS": "Loading Conversations",
     "ANONYMOUS_CALLER_CANNOT_REPLY": "Messages cannot be sent because this caller’s phone number is unavailable.",
     "CANNOT_REPLY": "You cannot reply due to",
+    "CALLS_ONLY": "This inbox only takes calls. You can add private notes.",
     "24_HOURS_WINDOW": "24 hour message window restriction",
     "48_HOURS_WINDOW": "48 hour message window restriction",
     "API_HOURS_WINDOW": "You can only reply to this conversation within {hours} hours",

@@ -1,6 +1,6 @@
 # [ALPHNOLOGY] Octopus's own calling backend (Community Edition): client of the Telegram voice gateway
-# (Cotorra, docs/api.md there). This is the only code that knows its API. The gateway's address is set for the
-# whole installation, so an account administrator can't point the server at other hosts.
+# (Cotorra, docs/api.md there). This is the only code that knows its API. Its address and token are set for the
+# whole installation (Super Admin > Settings > Telegram Calls), so account administrators never handle them.
 class Calling::Telegram::Gateway
   class Error < Calling::ProviderError
     attr_reader :http_status
@@ -11,27 +11,89 @@ class Calling::Telegram::Gateway
     end
   end
 
-  WEBHOOK_EVENTS = %w[call.incoming call.caller call.state recording.state].freeze
+  LOGIN_EVENT = 'account.observed_state'.freeze
+  WEBHOOK_EVENTS = ['call.incoming', 'call.caller', 'call.state', 'recording.state', LOGIN_EVENT].freeze
+  # What the gateway must offer for this integration
+  NEEDED_CAPABILITIES = %w[login_api browser_audio webhook_delivery].freeze
   ENDED_STATES = %w[ENDED REJECTED MISSED FAILED].freeze
   TIMEOUTS = { open_timeout: 3, read_timeout: 10 }.freeze
   DOWNLOAD_TIMEOUTS = { open_timeout: 3, read_timeout: 60 }.freeze
   CONNECTION_ERRORS = [HTTParty::Error, SocketError, SystemCallError, Timeout::Error, OpenSSL::SSL::SSLError, EOFError].freeze
+  # Used by VPNs such as Tailscale, and never routed on the internet
+  VPN_ADDRESSES = IPAddr.new('100.64.0.0/10')
+  UNAUTHORIZED = 401
   STALE_REVISION = 412
+  NOT_FOUND = 404
+  TOO_MANY_REQUESTS = 429
 
   def self.configured?
-    ENV['TELEGRAM_CALLING_GATEWAY_URL'].present? && !ChatwootApp.enterprise?
+    !ChatwootApp.enterprise? && setting('GATEWAY_URL').present? && setting('GATEWAY_TOKEN').present?
+  end
+
+  def self.setting(name)
+    GlobalConfig.get_value("TELEGRAM_CALLING_#{name}")
   end
 
   # Where the gateway sends events; set it when the gateway can't reach FRONTEND_URL
   def self.webhook_url(webhook_id)
-    base = ENV['TELEGRAM_CALLING_WEBHOOK_BASE_URL'].presence || ENV.fetch('FRONTEND_URL')
+    base = setting('WEBHOOK_BASE_URL').presence || ENV.fetch('FRONTEND_URL')
     "#{base.chomp('/')}/webhooks/telegram_calls/#{webhook_id}"
   end
 
-  pattr_initialize [:api_token!]
+  def initialize(address: self.class.setting('GATEWAY_URL'), token: self.class.setting('GATEWAY_TOKEN'))
+    @address = address.to_s.chomp('/')
+    @token = token
+  end
 
-  def accounts
-    request(:get, 'accounts').fetch('items')
+  # Raises when the gateway can't be used, for the super admin who sets it up
+  def check!
+    raise Error, I18n.t('errors.telegram_calls.https_needed') unless private_connection?
+
+    capabilities = request(:get, 'capabilities')
+    missing = NEEDED_CAPABILITIES.reject { |name| capabilities[name] }
+    raise Error, I18n.t('errors.telegram_calls.missing_capabilities', names: missing.join(', ')) if missing.any?
+  rescue Error => e
+    raise unless e.http_status == UNAUTHORIZED
+
+    raise Error.new(I18n.t('errors.telegram_calls.wrong_token'), http_status: e.http_status)
+  end
+
+  def account(account_id)
+    request(:get, "accounts/#{account_id}")
+  end
+
+  def create_account(name:, phone_number:)
+    # The gateway takes names of up to 100 bytes
+    request(:post, 'accounts', body: { name: name.truncate_bytes(100), phone_number: phone_number, enabled: true })
+  end
+
+  def delete_account(account_id, revision:)
+    request(:delete, "accounts/#{account_id}", revision: revision)
+  end
+
+  # Makes Telegram send a login code to the account
+  def start_login(account_id)
+    request(:post, "accounts/#{account_id}/auth/start", body: { request_id: SecureRandom.uuid })
+  rescue Error => e
+    raise unless e.http_status == TOO_MANY_REQUESTS
+
+    raise Error.new(I18n.t('errors.telegram_calls.code_too_soon'), http_status: e.http_status)
+  end
+
+  # The last login attempt of the account, nil when there was none
+  def login(account_id)
+    request(:get, "accounts/#{account_id}/auth")
+  rescue Error => e
+    raise unless e.http_status == NOT_FOUND
+  end
+
+  # secret: { code: } or { password: }
+  def submit_login(account_id, attempt_id, secret)
+    request(:post, "accounts/#{account_id}/auth/#{secret.keys.first}", body: { attempt_id: attempt_id, **secret })
+  end
+
+  def log_out(account_id)
+    request(:post, "accounts/#{account_id}/auth/logout")
   end
 
   def call(call_id)
@@ -84,10 +146,21 @@ class Calling::Telegram::Gateway
     revision = request(:get, "webhooks/#{webhook_id}")['revision']
     request(:delete, "webhooks/#{webhook_id}", revision: revision)
   rescue Error => e
-    raise unless e.http_status == 404
+    raise unless e.http_status == NOT_FOUND
   end
 
   private
+
+  # The token, login codes and passwords cross this connection. Without HTTPS it must stay off the internet.
+  def private_connection?
+    uri = URI.parse(@address)
+    return true if uri.is_a?(URI::HTTPS)
+
+    addresses = Addrinfo.getaddrinfo(uri.hostname, nil, nil, :STREAM).map { |info| IPAddr.new(info.ip_address.split('%').first) }
+    addresses.all? { |ip| ip.private? || ip.loopback? || VPN_ADDRESSES.include?(ip) }
+  rescue SocketError => e
+    raise unreachable(e)
+  end
 
   def request(verb, path, body: nil, revision: nil)
     options = { headers: headers(revision), **TIMEOUTS }
@@ -103,13 +176,13 @@ class Calling::Telegram::Gateway
 
   # The gateway names the call state a change applies to in If-Match
   def headers(revision = nil)
-    headers = { 'Authorization' => "Bearer #{api_token}", 'Content-Type' => 'application/json' }
+    headers = { 'Authorization' => "Bearer #{@token}", 'Content-Type' => 'application/json' }
     headers['If-Match'] = "\"#{revision}\"" if revision
     headers
   end
 
   def url(path)
-    "#{ENV.fetch('TELEGRAM_CALLING_GATEWAY_URL').chomp('/')}/api/v1/#{path}"
+    "#{@address}/api/v1/#{path}"
   end
 
   def unreachable(error)

@@ -343,3 +343,8 @@
   enabled: false
   chatwoot_internal: true
   column: feature_flags_ext_1
+# [ALPHNOLOGY] Keep after every upstream flag: accounts store these by position
+- name: telegram_calls
+  display_name: Telegram Calls
+  enabled: false
+  column: feature_flags_ext_1

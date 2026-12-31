@@ -18,6 +18,15 @@ RSpec.describe 'Telegram calls webhook', type: :request do
     expect(Calling::Telegram::EventJob).to have_been_enqueued.with(connection, JSON.parse(body))
   end
 
+  context 'when the login of the account changed' do
+    let(:body) { { id: SecureRandom.uuid, type: 'account.observed_state', data: { state: 'AWAITING_CODE' } }.to_json }
+
+    it 'queues the event' do
+      deliver
+      expect(Calling::Telegram::EventJob).to have_been_enqueued.with(connection, JSON.parse(body))
+    end
+  end
+
   it 'refuses a wrong signature, an old event and an unknown address' do
     deliver(secret: 'another-secret')
     expect(response).to have_http_status(:unauthorized)

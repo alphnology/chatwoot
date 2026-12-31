@@ -9,6 +9,7 @@ export const INBOX_TYPES = {
   API: 'Channel::Api',
   EMAIL: 'Channel::Email',
   TELEGRAM: 'Channel::Telegram',
+  TELEGRAM_ACCOUNT: 'Channel::TelegramAccount',
   LINE: 'Channel::Line',
   SMS: 'Channel::Sms',
   INSTAGRAM: 'Channel::Instagram',
@@ -58,8 +59,14 @@ export const getVoiceCallProvider = inbox => {
   if (channelType === INBOX_TYPES.TWILIO) return VOICE_CALL_PROVIDERS.TWILIO;
   if (channelType === INBOX_TYPES.WHATSAPP)
     return VOICE_CALL_PROVIDERS.WHATSAPP;
-  // Telegram calls work in Telegram bot inboxes and in API inboxes
-  if ([INBOX_TYPES.TELEGRAM, INBOX_TYPES.API].includes(channelType))
+  // Telegram calls have a channel of their own, and also work in Telegram bot inboxes and in API inboxes
+  if (
+    [
+      INBOX_TYPES.TELEGRAM_ACCOUNT,
+      INBOX_TYPES.TELEGRAM,
+      INBOX_TYPES.API,
+    ].includes(channelType)
+  )
     return VOICE_CALL_PROVIDERS.TELEGRAM;
 
   return null;
@@ -87,6 +94,8 @@ export const TWILIO_CHANNEL_MEDIUM = {
 };
 
 export const getInboxVoiceIcon = (channelType, medium) => {
+  if (channelType === INBOX_TYPES.TELEGRAM_ACCOUNT)
+    return 'i-woot-telegram-voice';
   if (channelType === INBOX_TYPES.TELEGRAM) return 'i-woot-telegram';
   const isWhatsapp =
     channelType === INBOX_TYPES.WHATSAPP ||
@@ -105,6 +114,7 @@ const INBOX_ICON_MAP_FILL = {
   [INBOX_TYPES.API]: 'i-ri-cloudy-fill',
   [INBOX_TYPES.EMAIL]: 'i-ri-mail-fill',
   [INBOX_TYPES.TELEGRAM]: 'i-ri-telegram-fill',
+  [INBOX_TYPES.TELEGRAM_ACCOUNT]: 'i-woot-telegram-voice',
   [INBOX_TYPES.LINE]: 'i-ri-line-fill',
   [INBOX_TYPES.INSTAGRAM]: 'i-ri-instagram-fill',
   [INBOX_TYPES.TIKTOK]: 'i-ri-tiktok-fill',
@@ -120,6 +130,7 @@ const INBOX_ICON_MAP_LINE = {
   [INBOX_TYPES.API]: 'i-woot-api',
   [INBOX_TYPES.EMAIL]: 'i-woot-mail',
   [INBOX_TYPES.TELEGRAM]: 'i-woot-telegram',
+  [INBOX_TYPES.TELEGRAM_ACCOUNT]: 'i-woot-telegram-voice',
   [INBOX_TYPES.LINE]: 'i-woot-line',
   [INBOX_TYPES.INSTAGRAM]: 'i-woot-instagram',
   [INBOX_TYPES.TIKTOK]: 'i-woot-tiktok',
@@ -140,6 +151,7 @@ const INBOX_IDENTIFIER_RESOLVERS = {
     inbox.phone_number?.replace(/^whatsapp:/, '') ||
     inbox.messaging_service_sid ||
     '',
+  [INBOX_TYPES.TELEGRAM_ACCOUNT]: inbox => inbox.telegram_calling_account,
   [INBOX_TYPES.TELEGRAM]: inbox => {
     if (!inbox.bot_name) return '';
     return inbox.bot_name.startsWith('@')
@@ -186,6 +198,7 @@ export const getReadableInboxByType = (type, phoneNumber) => {
       return 'email';
 
     case INBOX_TYPES.TELEGRAM:
+    case INBOX_TYPES.TELEGRAM_ACCOUNT:
       return 'telegram';
 
     case INBOX_TYPES.LINE:
@@ -222,6 +235,7 @@ export const getInboxClassByType = (type, phoneNumber) => {
       return 'mail';
 
     case INBOX_TYPES.TELEGRAM:
+    case INBOX_TYPES.TELEGRAM_ACCOUNT:
       return 'brand-telegram';
 
     case INBOX_TYPES.LINE:

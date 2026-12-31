@@ -32,9 +32,14 @@ class Api::V1::Accounts::Calling::BaseInboxController < Api::V1::Accounts::BaseC
   end
 
   def ensure_voice_feature_enabled
-    return if Current.account.feature_enabled?('channel_voice')
+    return if Current.account.feature_enabled?(calls_feature)
 
     render_unprocessable(I18n.t('errors.whatsapp.calls.feature_disabled'))
+  end
+
+  # Telegram calls have a switch of their own
+  def calls_feature
+    @inbox.whatsapp? ? 'channel_voice' : ::Calling::TelegramConnection::FEATURE
   end
 
   # Saved without validation, like Channel::Whatsapp#enable_voice_calling!, to skip the remote credential re-check

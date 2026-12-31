@@ -1,7 +1,7 @@
 import { computed, watch } from 'vue';
 import { useStore } from 'vuex';
 import { useAccount } from 'dashboard/composables/useAccount';
-import { FEATURE_FLAGS } from 'dashboard/featureFlags';
+import { CALL_FEATURES } from 'dashboard/featureFlags';
 import { loadRingingCalls } from 'dashboard/helper/voice';
 
 // Restores the cards of calls ringing as the page loads, for accounts with voice. A failed
@@ -11,9 +11,8 @@ export function useRingingCallsOnLoad() {
   const { accountId } = useAccount();
 
   const isVoiceEnabled = computed(() =>
-    store.getters['accounts/isFeatureEnabledonAccount'](
-      accountId.value,
-      FEATURE_FLAGS.CHANNEL_VOICE
+    CALL_FEATURES.some(flag =>
+      store.getters['accounts/isFeatureEnabledonAccount'](accountId.value, flag)
     )
   );
 

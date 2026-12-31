@@ -25,6 +25,9 @@ class AccountDashboard < Administrate::BaseDashboard
                                  {}
                                end
 
+  # [ALPHNOLOGY] Only the Enterprise Edition has the feature list, so Telegram Calls, a Community Edition feature, gets its own switch
+  community_attribute_types = ChatwootApp.enterprise? ? {} : { feature_telegram_calls: Field::Boolean }
+
   ATTRIBUTE_TYPES = {
     id: Field::Number.with_options(searchable: true),
     name: Field::String.with_options(searchable: true),
@@ -37,7 +40,7 @@ class AccountDashboard < Administrate::BaseDashboard
     suspension_history: SuspensionHistoryField,
     account_users: Field::HasMany,
     custom_attributes: Field::String
-  }.merge(enterprise_attribute_types).freeze
+  }.merge(enterprise_attribute_types, community_attribute_types).freeze
 
   # COLLECTION_ATTRIBUTES
   # an array of attributes that will be displayed on the model's index page.
@@ -74,7 +77,7 @@ class AccountDashboard < Administrate::BaseDashboard
     suspension_history
     conversations
     account_users
-  ] + enterprise_show_page_attributes).freeze
+  ] + enterprise_show_page_attributes + community_attribute_types.keys).freeze
 
   # FORM_ATTRIBUTES
   # an array of attributes that will be displayed
@@ -92,7 +95,7 @@ class AccountDashboard < Administrate::BaseDashboard
     name
     locale
     status
-  ] + enterprise_form_attributes).freeze
+  ] + enterprise_form_attributes + community_attribute_types.keys).freeze
 
   # COLLECTION_FILTERS
   # a hash that defines filters that can be used while searching via the search

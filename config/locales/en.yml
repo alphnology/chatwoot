@@ -317,8 +317,16 @@ en:
     telegram_calls:
       unsupported_inbox: 'Telegram calls are not available for this inbox'
       gateway_unreachable: "The voice gateway can't be reached. Try again in a moment."
-      no_accounts: 'This token has no Telegram account at the voice gateway'
-      choose_account: 'Choose the Telegram account this inbox takes calls for'
+      https_needed: 'This address is on the internet, so it must start with https://. Otherwise others could read the token and login codes.'
+      wrong_token: 'The voice gateway answered, but it does not accept this token. Paste its token again.'
+      missing_capabilities: 'The voice gateway answered, but these parts are turned off there: %{names}'
+      invalid_address: 'Enter addresses that start with http:// or https://'
+      invalid_number: 'must have the country code, for example +15550100123'
+      number_in_use: 'is already used by another inbox'
+      code_too_soon: 'Telegram codes can be requested once every 5 minutes. Try again in a moment.'
+      no_login: 'Ask for a new code first'
+      not_available: 'Telegram Calls is not turned on for this account'
+      messages_unsupported: 'This inbox only takes calls, so the message was not sent'
     dialogflow:
       invalid_credentials: 'Enter a JSON key from a Google Cloud service account for Dialogflow.'
       invalid_region: 'Select a supported Dialogflow region.'
@@ -938,6 +946,10 @@ en:
       subscribe: 'Subscribe to release notes, newsletters & product feedback surveys.'
       submit: 'Finish Setup'
 
+  helpers:
+    label:
+      account:
+        feature_telegram_calls: Telegram Calls
   super_admin:
     billing:
       past_due: Your installation payment is past due. Update your payment method or pay the outstanding invoice to avoid subscription cancellation.

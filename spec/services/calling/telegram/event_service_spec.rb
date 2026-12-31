@@ -10,9 +10,8 @@ RSpec.describe Calling::Telegram::EventService do
   let(:call_id) { SecureRandom.uuid }
   let(:call) { Calling::Call.telegram.find_by(provider_call_id: call_id) }
 
-  around { |example| with_modified_env(TELEGRAM_CALLING_GATEWAY_URL: VoiceGatewayHelpers::GATEWAY_URL) { example.run } }
-
   before do
+    configure_gateway
     create(:inbox_member, inbox: inbox, user: agent)
     bring_online(account, agent)
   end
@@ -24,6 +23,24 @@ RSpec.describe Calling::Telegram::EventService do
   def ring(**changes)
     stub_gateway(:get, "calls/#{call_id}", gateway_call(call_id, **changes))
     handle('call.incoming')
+  end
+
+  describe "the account's Telegram login" do
+    def account_state(state)
+      stub_gateway(:get, "accounts/#{connection.gateway_account_id}", { state: state })
+      handle('account.observed_state')
+      connection.reload.logged_in?
+    end
+
+    it 'is read from the gateway, and dashboards are told when it ends' do
+      expect(account_state('AWAITING_CODE')).to be(false)
+      expect(ActionCableBroadcastJob).to have_been_enqueued.with(anything, 'account.cache_invalidated', anything)
+      expect(account_state('CONNECTED')).to be(true)
+    end
+
+    it 'is not taken as ended while the gateway reconnects' do
+      expect(account_state('RECONNECTING')).to be(true)
+    end
   end
 
   describe 'an incoming call' do
@@ -48,6 +65,33 @@ RSpec.describe Calling::Telegram::EventService do
 
       expect(call.conversation).to eq(conversation)
       expect(call.contact.name).to eq('Known')
+    end
+
+    it 'lists the caller among the contacts' do
+      ring
+
+      expect(account.contacts.resolved_contacts).to contain_exactly(call.contact)
+      expect(call.contact.identifier).to eq('telegram:777001')
+    end
+
+    it 'keeps one contact for a person who calls two inboxes' do
+      known = create(:contact, account: account, identifier: 'telegram:777001')
+      ring
+
+      expect(call.contact).to eq(known)
+      expect(call.conversation.inbox).to eq(inbox)
+    end
+
+    it 'lists a caller the inbox already knew, unless another contact has the identifier' do
+      known = create(:contact, account: account)
+      create(:contact_inbox, inbox: inbox, source_id: '777001', contact: known)
+      other = create(:contact, account: account, identifier: 'telegram:777001')
+      ring
+      expect(known.reload.identifier).to be_nil
+
+      other.destroy!
+      handle('call.caller')
+      expect(known.reload.identifier).to eq('telegram:777001')
     end
 
     it 'records a repeated event once' do

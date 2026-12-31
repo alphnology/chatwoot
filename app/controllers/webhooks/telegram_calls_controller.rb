@@ -8,11 +8,15 @@ class Webhooks::TelegramCallsController < ActionController::API
 
   def process_payload
     event = JSON.parse(request.raw_post)
-    Calling::Telegram::EventJob.perform_later(@connection, event) if event.dig('data', 'call_id').present?
+    Calling::Telegram::EventJob.perform_later(@connection, event) if handled?(event)
     head :ok
   end
 
   private
+
+  def handled?(event)
+    event['type'] == Calling::Telegram::Gateway::LOGIN_EVENT || event.dig('data', 'call_id').present?
+  end
 
   def fetch_connection
     @connection = Calling::TelegramConnection.find_by(webhook_id: params[:webhook_id])

@@ -34,6 +34,8 @@ class AutoAssignment::AssignmentService
 
   def unassigned_conversations(limit)
     scope = inbox.conversations.unassigned.open
+    # [ALPHNOLOGY] The conversation of a ringing call is for the agent who answers
+    scope = scope.where.not(id: Calling::Call.ringing_now.where(inbox_id: inbox.id).select(:conversation_id))
 
     # Skip stale backlog with no activity beyond the age threshold
     policy = inbox.assignment_policy

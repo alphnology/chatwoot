@@ -220,11 +220,18 @@ export default {
           key: 'business-hours',
           name: this.$t('INBOX_MGMT.TABS.BUSINESS_HOURS'),
         },
-        {
-          key: 'csat',
-          name: this.$t('INBOX_MGMT.TABS.CSAT'),
-        },
       ];
+
+      // Surveys and bots send messages, which a Telegram Calls inbox can't
+      if (!this.isATelegramAccountChannel) {
+        visibleToAllChannelTabs = [
+          ...visibleToAllChannelTabs,
+          {
+            key: 'csat',
+            name: this.$t('INBOX_MGMT.TABS.CSAT'),
+          },
+        ];
+      }
 
       if (this.isAWebWidgetInbox) {
         visibleToAllChannelTabs = [
@@ -257,6 +264,7 @@ export default {
       }
 
       if (
+        !this.isATelegramAccountChannel &&
         this.isFeatureEnabledonAccount(this.accountId, FEATURE_FLAGS.AGENT_BOTS)
       ) {
         visibleToAllChannelTabs = [
@@ -321,13 +329,7 @@ export default {
         ];
       }
 
-      if (
-        this.inbox.telegram_calling_available &&
-        this.isFeatureEnabledonAccount(
-          this.accountId,
-          FEATURE_FLAGS.CHANNEL_VOICE
-        )
-      ) {
+      if (this.inbox.telegram_calling_available) {
         visibleToAllChannelTabs = [
           ...visibleToAllChannelTabs,
           {
@@ -377,6 +379,7 @@ export default {
         this.isAnInstagramChannel ||
         this.isALineChannel ||
         this.isATiktokChannel ||
+        this.isATelegramAccountChannel ||
         this.isATelegramChannel
       );
     },
@@ -1379,6 +1382,7 @@ export default {
             </SettingsAccordion>
 
             <SettingsAccordion
+              v-if="!isATelegramAccountChannel"
               :title="$t('INBOX_MGMT.CHANNEL_PREFERENCES')"
               class="mt-6"
             >
