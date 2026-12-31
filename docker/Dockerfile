@@ -81,6 +81,10 @@ RUN --mount=type=cache,target=/root/.cache/pnpm-store \
 
 COPY . /app
 
+# [ALPHNOLOGY] Community Edition build: the Enterprise-licensed code is never shipped in our image,
+# so ChatwootApp.enterprise? is false and no enterprise code is loaded in production.
+RUN rm -rf /app/enterprise /app/spec/enterprise
+
 # creating a log directory so that image wont fail when RAILS_LOG_TO_STDOUT is false
 # https://github.com/chatwoot/chatwoot/issues/701
 # vendor/db receives the geoip database at runtime (its unused .onnx model is dockerignored)

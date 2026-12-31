@@ -39,6 +39,8 @@ services:
       - VITE_RUBY_HOST=vite
       - NODE_ENV=development
       - RAILS_ENV=development
+      # [ALPHNOLOGY] run as Community Edition, like the production image (which has no enterprise/)
+      - DISABLE_ENTERPRISE=true
     entrypoint: docker/entrypoints/rails.sh
     command: ["bundle", "exec", "rails", "s", "-p", "3000", "-b", "0.0.0.0"]
 
@@ -58,6 +60,8 @@ services:
     environment:
       - NODE_ENV=development
       - RAILS_ENV=development
+      # [ALPHNOLOGY] run as Community Edition, like the production image (which has no enterprise/)
+      - DISABLE_ENTERPRISE=true
     command: ["bundle", "exec", "sidekiq", "-C", "config/sidekiq.yml"]
 
   vite:
