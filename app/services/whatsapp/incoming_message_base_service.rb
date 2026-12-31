@@ -86,6 +86,8 @@ class Whatsapp::IncomingMessageBaseService
     return create_unsupported_message(message) if message_type == 'unsupported'
 
     log_error(message) && return if error_webhook_event?(message)
+    # [ALPHNOLOGY] Community Edition records WhatsApp call permission replies with Octopus's own calling backend
+    return create_call_permission_reply(message) if !ChatwootApp.enterprise? && Calling::WhatsappPermissionReplyService.handles?(message)
 
     process_in_reply_to(message)
 
@@ -102,6 +104,11 @@ class Whatsapp::IncomingMessageBaseService
     @message.content = I18n.t('conversations.messages.whatsapp.unsupported_message')
     @message.content_attributes = @message.content_attributes.merge(is_unsupported: true)
     @message.save!
+  end
+
+  # [ALPHNOLOGY] kept in @message so the dedup lock of the reply stays held
+  def create_call_permission_reply(message)
+    @message = Calling::WhatsappPermissionReplyService.new(conversation: @conversation, message_payload: message).perform
   end
 
   def create_regular_message(message)

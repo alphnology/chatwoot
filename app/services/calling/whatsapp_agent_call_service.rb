@@ -1,5 +1,5 @@
-# [ALPHNOLOGY] Octopus's own calling backend (Community Edition): what an agent does with an inbound
-# WhatsApp call from the dashboard (dashboard/composables/useCallSession.js). State changes are
+# [ALPHNOLOGY] Octopus's own calling backend (Community Edition): what an agent does with a WhatsApp
+# call from the dashboard (dashboard/composables/useCallSession.js). State changes are
 # made under a row lock and only from the state they expect, so concurrent agents and webhooks can't both win.
 class Calling::WhatsappAgentCallService
   # The call is no longer in a state the action applies to
@@ -47,19 +47,25 @@ class Calling::WhatsappAgentCallService
     end
   end
 
-  # Hangs up an answered call; Meta's terminate webhook later adds its own timing
+  # Hangs up an answered call, or a call the agent placed that still rings (cancelled, so it ends unanswered);
+  # Meta's terminate webhook later adds its own timing
   def terminate
-    raise NotActionable, I18n.t('errors.whatsapp.calls.not_answered') if call.status == 'ringing'
+    raise NotActionable, I18n.t('errors.whatsapp.calls.not_answered') if call.incoming? && call.status == 'ringing'
     return unless call.active?
     raise NotActionable, I18n.t('errors.voice.cannot_end_call') unless call.accepted_by_agent_id == user.id
 
     graph.terminate(call.provider_call_id)
-    transition!(from: 'in-progress', status: 'completed', end_reason: 'agent_ended',
-                duration_seconds: (Time.current - call.started_at).to_i)
+    transition!(**end_changes)
     broadcaster.ended
   end
 
   private
+
+  def end_changes
+    return { from: 'ringing', status: 'no-answer', end_reason: 'agent_cancelled' } if call.status == 'ringing'
+
+    { from: 'in-progress', status: 'completed', end_reason: 'agent_ended', duration_seconds: (Time.current - call.started_at).to_i }
+  end
 
   def claim!
     call.with_lock do

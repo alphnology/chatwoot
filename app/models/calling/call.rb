@@ -40,6 +40,8 @@ class Calling::Call < ApplicationRecord
   # Display values the dashboard renders (components-next/message/constants.js VOICE_CALL_STATUS)
   STATUSES = %w[ringing in-progress completed no-answer failed rejected].freeze
   ACTIVE_STATUSES = %w[ringing in-progress].freeze
+  # A business-initiated call is recorded before Meta returns its call id, under this placeholder id
+  PENDING_PROVIDER_CALL_ID_PREFIX = 'pending.'.freeze
 
   enum :provider, { twilio: 0, whatsapp: 1 }
   enum :direction, { incoming: 0, outgoing: 1 }
@@ -62,8 +64,32 @@ class Calling::Call < ApplicationRecord
   scope :active, -> { where(status: ACTIVE_STATUSES) }
   scope :latest_first, -> { order(created_at: :desc) }
 
+  # The call a WhatsApp `calls` webhook event is about. A business-initiated call can still carry its
+  # placeholder id, so it is also found by the biz_opaque_callback_data it was started with (its id).
+  def self.find_whatsapp_event_call(inbox, provider_call_id, callback_data)
+    calls = whatsapp.where(inbox_id: inbox.id)
+    call = calls.find_by(provider_call_id: provider_call_id)
+    return call if call.present?
+
+    call_id = Integer(callback_data.to_s, 10, exception: false)
+    calls.outgoing.find_by(id: call_id) if call_id.present?
+  end
+
+  def self.pending_provider_call_id
+    "#{PENDING_PROVIDER_CALL_ID_PREFIX}#{SecureRandom.uuid}"
+  end
+
   def active?
     ACTIVE_STATUSES.include?(status)
+  end
+
+  def pending_provider_call_id?
+    provider_call_id.start_with?(PENDING_PROVIDER_CALL_ID_PREFIX)
+  end
+
+  # Replaces the placeholder id once Meta's call id is known (from the connect response or a webhook)
+  def assign_provider_call_id(meta_call_id)
+    self.provider_call_id = meta_call_id if pending_provider_call_id? && meta_call_id.present?
   end
 
   # The SDP offer of an inbound WhatsApp call, kept while the call can still be answered

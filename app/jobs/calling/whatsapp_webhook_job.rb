@@ -19,7 +19,11 @@ class Calling::WhatsappWebhookJob < MutexApplicationJob
       end
     end
     # Call statuses (RINGING, ACCEPTED, REJECTED) only concern business-initiated calls
-    Rails.logger.debug { "[WHATSAPP CALL] ignored #{value[:statuses].size} call statuses for inbox #{inbox.id}" } if value[:statuses].present?
+    Array(value[:statuses]).each do |status_payload|
+      with_lock(format(LOCK_KEY, inbox_id: inbox.id, call_id: status_payload[:id]), LOCK_TIMEOUT) do
+        Calling::WhatsappCallStatusService.new(inbox: inbox, status_payload: status_payload).perform
+      end
+    end
   end
 
   private
@@ -27,7 +31,7 @@ class Calling::WhatsappWebhookJob < MutexApplicationJob
   def process_call_event(inbox, value, call_payload)
     service = case call_payload[:event]
               when 'connect'
-                Calling::WhatsappConnectService unless business_initiated?(call_payload)
+                business_initiated?(call_payload) ? Calling::WhatsappOutboundConnectService : Calling::WhatsappConnectService
               when 'terminate'
                 Calling::WhatsappTerminateService
               end

@@ -4,6 +4,8 @@ class Calling::CallBroadcaster
   INCOMING = 'voice_call.incoming'.freeze
   ACCEPTED = 'voice_call.accepted'.freeze
   ENDED = 'voice_call.ended'.freeze
+  OUTBOUND_CONNECTED = 'voice_call.outbound_connected'.freeze
+  OUTBOUND_ACCEPTED = 'voice_call.outbound_accepted'.freeze
 
   # RTCIceServer objects the browser answers an inbound call with (useWhatsappCallSession.js buildPeerConnection)
   DEFAULT_ICE_SERVERS = [{ 'urls' => 'stun:stun.l.google.com:19302' }].freeze
@@ -32,6 +34,16 @@ class Calling::CallBroadcaster
   # Every agent of the inbox, so other agents and tabs stop ringing
   def accepted
     broadcast(inbox_user_tokens, ACCEPTED, event_payload.merge(accepted_by_agent_id: call.accepted_by_agent_id))
+  end
+
+  # The contact's SDP answer of a business-initiated call, for the agent who placed it (all their tabs)
+  def outbound_connected(sdp_answer)
+    broadcast(initiator_tokens, OUTBOUND_CONNECTED, event_payload.merge(sdp_answer: sdp_answer))
+  end
+
+  # The contact picked up a business-initiated call
+  def outbound_accepted
+    broadcast(initiator_tokens, OUTBOUND_ACCEPTED, event_payload)
   end
 
   def ended
@@ -68,6 +80,10 @@ class Calling::CallBroadcaster
   # Inbox members and administrators, as ActionCableListener reaches a conversation's agents
   def inbox_user_tokens
     (call.inbox.members.pluck(:pubsub_token) + call.account.administrators.pluck(:pubsub_token)).uniq
+  end
+
+  def initiator_tokens
+    User.where(id: call.accepted_by_agent_id).pluck(:pubsub_token)
   end
 
   def broadcast(tokens, event_name, payload)

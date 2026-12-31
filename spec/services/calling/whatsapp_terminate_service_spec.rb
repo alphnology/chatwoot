@@ -77,6 +77,16 @@ RSpec.describe Calling::WhatsappTerminateService do
     expect(call.reload).to have_attributes(status: 'rejected', end_reason: 'agent_rejected')
   end
 
+  it 'ends a business-initiated call still waiting for its Meta id, found by its callback data' do
+    call.update!(direction: :outgoing, accepted_by_agent: agent, provider_call_id: Calling::Call.pending_provider_call_id)
+
+    perform(missed_payload.merge(id: 'wacid.HBgLMTIxODU1NTI4MjgVAgARGCAyODRQIAFRoA', direction: 'BUSINESS_INITIATED',
+                                 biz_opaque_callback_data: call.id.to_s))
+
+    expect(call.reload).to have_attributes(status: 'no-answer', end_reason: 'not_answered',
+                                           provider_call_id: 'wacid.HBgLMTIxODU1NTI4MjgVAgARGCAyODRQIAFRoA')
+  end
+
   it 'remembers a terminate whose call is not recorded yet' do
     perform({ id: 'wacid.unknown', event: 'terminate', status: 'COMPLETED' }.with_indifferent_access)
 

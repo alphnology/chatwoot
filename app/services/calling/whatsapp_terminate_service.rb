@@ -1,7 +1,7 @@
 # [ALPHNOLOGY] Octopus's own calling backend (Community Edition): handles the `terminate` event of a
-# WhatsApp `calls` webhook (user-initiated-calls.md, Call Terminate webhook). Meta sends it however the
-# call ended: the user or the agent hung up, an agent rejected it, or nobody answered before Meta's
-# ring timeout.
+# WhatsApp `calls` webhook (user-initiated-calls.md and business-initiated-calls.md, Call Terminate webhook).
+# Meta sends it however the call ended: either side hung up, an agent rejected or cancelled it, the contact
+# declined it, or nobody answered before Meta's ring timeout.
 class Calling::WhatsappTerminateService
   # A terminate processed before its connect: the connect then records a missed call instead of ringing
   ENDED_BEFORE_CONNECT_KEY = 'CALLING_WHATSAPP_CALL_ENDED_BEFORE_CONNECT::%<inbox_id>s::%<call_id>s'.freeze
@@ -14,12 +14,14 @@ class Calling::WhatsappTerminateService
   pattr_initialize [:inbox!, :value!, :call_payload!]
 
   def perform
-    call = inbox_calls.find_by(provider_call_id: call_payload[:id])
+    # [ALPHNOLOGY] a business-initiated call is also found by its biz_opaque_callback_data
+    call = Calling::Call.find_whatsapp_event_call(inbox, call_payload[:id], call_payload[:biz_opaque_callback_data])
     return mark_ended_before_connect if call.blank?
 
     was_active = nil
     # Locked against an agent action on the same call from the dashboard
     call.with_lock do
+      call.assign_provider_call_id(call_payload[:id])
       was_active = call.active?
       apply_meta_timing(call)
       finish(call) if was_active
@@ -32,10 +34,6 @@ class Calling::WhatsappTerminateService
   end
 
   private
-
-  def inbox_calls
-    Calling::Call.whatsapp.where(inbox_id: inbox.id)
-  end
 
   def finish(call)
     call.status = final_status(call)

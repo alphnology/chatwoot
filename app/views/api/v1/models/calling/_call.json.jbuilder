@@ -11,7 +11,8 @@ json.accepted_by_agent_id call.accepted_by_agent_id
 json.started_at call.started_at&.to_i
 json.duration_seconds call.duration_seconds
 json.recording_enabled false
-if call.status == 'ringing'
+# The offer an agent answers an inbound call with
+if call.incoming? && call.status == 'ringing'
   json.sdp_offer call.sdp_offer
   json.ice_servers Calling::CallBroadcaster.ice_servers
 end
