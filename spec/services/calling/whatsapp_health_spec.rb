@@ -79,6 +79,13 @@ RSpec.describe Calling::WhatsappHealth do
     expect(described_class.new(channel).perform[:webhook_subscription]).to eq(status: 'configured')
   end
 
+  it "checks an inbox with no recorded source against the installation's app" do
+    channel.provider_config = channel.provider_config.except('source')
+    stub_all(calling: { status: 'ENABLED' })
+
+    expect(described_class.new(channel).perform[:webhook_subscription]).to eq(status: 'configured')
+  end
+
   it 'reports the subscription unverified without the app secret' do
     allow(GlobalConfigService).to receive(:load).with('WHATSAPP_APP_SECRET', '').and_return('')
     stub_all(calling: { status: 'ENABLED' })

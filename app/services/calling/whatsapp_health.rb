@@ -62,18 +62,19 @@ class Calling::WhatsappHealth
 
   def app_subscribed?(apps)
     return false if apps.empty?
-    return true if installation_app_id.blank? || manual_setup?
+    return true if installation_app_id.blank? || own_app_secret.present?
 
     subscribed_app_ids(apps).include?(installation_app_id)
   end
 
-  # Embedded-signup inboxes use the installation's Meta app; a manual setup keeps its own app's secret, and
-  # its app is the one subscribed to its WABA
+  # An inbox set up with its own Meta app keeps that app's secret, and its app is the one subscribed to its WABA.
+  # Any other inbox uses the installation's Meta app, whatever its recorded source: inboxes created before
+  # `source` was stored have none.
   def app_credentials(apps)
-    return [installation_app_id, GlobalConfigService.load('WHATSAPP_APP_SECRET', '')] unless manual_setup?
+    return [installation_app_id, GlobalConfigService.load('WHATSAPP_APP_SECRET', '')] if own_app_secret.blank?
 
     app_ids = subscribed_app_ids(apps)
-    [app_ids.one? ? app_ids.first : nil, channel.provider_config['app_secret']]
+    [app_ids.one? ? app_ids.first : nil, own_app_secret]
   end
 
   def calls_subscribed?(subscriptions)
@@ -90,8 +91,8 @@ class Calling::WhatsappHealth
     GlobalConfigService.load('WHATSAPP_APP_ID', '').to_s
   end
 
-  def manual_setup?
-    channel.provider_config['source'] != 'embedded_signup'
+  def own_app_secret
+    channel.provider_config['app_secret']
   end
 
   def calling_settings
