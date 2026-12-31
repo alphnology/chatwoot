@@ -71,6 +71,15 @@ RSpec.describe Calling::WhatsappConnectService do
       )
     end
 
+    it 'rings with recording on when the inbox records calls, and keeps that for the call' do
+      channel.update!(provider_config: channel.provider_config.merge('recording_enabled' => true))
+
+      perform
+
+      expect(Calling::Call.last.recording_enabled?).to be(true)
+      expect(ActionCableBroadcastJob).to have_been_enqueued.with([agent.pubsub_token], 'voice_call.incoming', hash_including(recording_enabled: true))
+    end
+
     it 'uses the ICE servers configured in WHATSAPP_CALLING_ICE_SERVERS' do
       servers = [{ 'urls' => 'turn:turn.example.com:3478', 'username' => 'octopus', 'credential' => 'secret' }]
 

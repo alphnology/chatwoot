@@ -90,6 +90,18 @@ class Calling::WhatsappGraph
     parse(response).dig('messages', 0, 'id')
   end
 
+  # The apps subscribed to the inbox's WhatsApp Business Account (solution-providers/manage-webhooks.md)
+  def subscribed_apps
+    response = HTTParty.get("#{node_path(whatsapp_channel.provider_config['business_account_id'])}/subscribed_apps", headers: headers)
+    Array(parse(response)['data'])
+  end
+
+  # The webhook objects and fields an app subscribes to (Graph API app subscriptions edge); needs the app's token
+  def app_subscriptions(app_id, app_secret)
+    response = HTTParty.get("#{node_path(app_id)}/subscriptions", query: { access_token: "#{app_id}|#{app_secret}" })
+    Array(parse(response)['data'])
+  end
+
   private
 
   attr_reader :whatsapp_channel
@@ -128,8 +140,12 @@ class Calling::WhatsappGraph
   end
 
   def phone_number_path
+    node_path(whatsapp_channel.provider_config['phone_number_id'])
+  end
+
+  def node_path(node_id)
     api_version = GlobalConfigService.load('WHATSAPP_API_VERSION', DEFAULT_API_VERSION)
-    "#{whatsapp_channel.graph_api_base_url}/#{api_version}/#{whatsapp_channel.provider_config['phone_number_id']}"
+    "#{whatsapp_channel.graph_api_base_url}/#{api_version}/#{node_id}"
   end
 
   def headers

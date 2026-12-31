@@ -9,6 +9,10 @@ class Api::V1::Accounts::Calling::WhatsappCallsController < Api::V1::Accounts::B
     permanent_permission_exists: 'errors.whatsapp.calls.permanent_permission_exists'
   }.freeze
 
+  # What the agent's browser records (useWhatsappCallSession.js stopRecorderAndUpload): OGG, or WebM when it can't remux
+  RECORDING_CONTENT_TYPES = %w[audio/ogg audio/webm audio/opus].freeze
+  RECORDING_MAX_SIZE = 100.megabytes
+
   before_action :fetch_call, except: [:initiate]
 
   rescue_from ::Calling::WhatsappGraph::Error, with: :render_graph_error
@@ -58,11 +62,37 @@ class Api::V1::Accounts::Calling::WhatsappCallsController < Api::V1::Accounts::B
     render_call
   end
 
+  # The recording of a call the agent took or placed, uploaded by their browser once it ends; a new upload replaces it
+  def upload_recording
+    return render_unprocessable(I18n.t('errors.whatsapp.calls.recording_disabled')) unless @call.recording_enabled?
+    return render json: { error: I18n.t('errors.whatsapp.calls.recording_not_allowed') }, status: :forbidden unless own_call?
+
+    recording = params[:recording]
+    error = recording_error(recording)
+    return render_unprocessable(error) if error
+
+    @call.recording.attach(io: recording, filename: recording.original_filename, content_type: recording.content_type)
+    # Changes the message, so its update event carries the call with the new recording to the bubble
+    @call.sync_message!(recording_url: @call.recording_url)
+    render_call
+  end
+
   private
 
   def fetch_call
     @call = Calling::Call.whatsapp.where(account_id: Current.account.id).find(params[:id])
     authorize @call.conversation, :show?
+  end
+
+  def own_call?
+    @call.accepted_by_agent_id == Current.user.id
+  end
+
+  def recording_error(recording)
+    return I18n.t('errors.whatsapp.calls.no_recording') unless recording.is_a?(ActionDispatch::Http::UploadedFile)
+    return if RECORDING_CONTENT_TYPES.include?(recording.content_type.to_s.split(';').first) && recording.size <= RECORDING_MAX_SIZE
+
+    I18n.t('errors.whatsapp.calls.invalid_recording', max_size: RECORDING_MAX_SIZE / 1.megabyte)
   end
 
   def initiate_inbox

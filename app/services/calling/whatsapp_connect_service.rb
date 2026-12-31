@@ -93,7 +93,8 @@ class Calling::WhatsappConnectService
     {
       'sdp_offer' => call_payload.dig(:session, :sdp),
       'deeplink_payload' => call_payload[:deeplink_payload],
-      'cta_payload' => call_payload[:cta_payload]
+      'cta_payload' => call_payload[:cta_payload],
+      'recording_enabled' => channel.recording_enabled?
     }.compact
   end
 end

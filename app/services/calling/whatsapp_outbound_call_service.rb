@@ -25,7 +25,7 @@ class Calling::WhatsappOutboundCallService
     Calling::Call.create!(
       account: account, inbox: inbox, conversation: conversation, contact: conversation.contact,
       provider: :whatsapp, direction: :outgoing, provider_call_id: Calling::Call.pending_provider_call_id,
-      status: 'ringing', accepted_by_agent: user
+      status: 'ringing', accepted_by_agent: user, meta: { 'recording_enabled' => inbox.channel.recording_enabled? }
     )
   end
 

@@ -10,7 +10,8 @@ json.inbox_id call.inbox_id
 json.accepted_by_agent_id call.accepted_by_agent_id
 json.started_at call.started_at&.to_i
 json.duration_seconds call.duration_seconds
-json.recording_enabled false
+json.recording_enabled call.recording_enabled?
+json.recording_url call.recording_url
 # The offer an agent answers an inbound call with
 if call.incoming? && call.status == 'ringing'
   json.sdp_offer call.sdp_offer

@@ -86,6 +86,15 @@ RSpec.describe 'Calling WhatsApp calls API', type: :request do
       )
     end
 
+    it 'answers with the recording decision taken when the call came in' do
+      call.update!(meta: call.meta.merge('recording_enabled' => true))
+      stub_request(:post, calls_url).to_return(graph_success)
+
+      post call_url(:accept), params: { sdp_answer: 'v=0 answer' }, headers: agent.create_new_auth_token, as: :json
+
+      expect(response.parsed_body['recording_enabled']).to be(true)
+    end
+
     it 'returns 409 when another agent already took the call' do
       call.update!(accepted_by_agent: other_agent)
 
@@ -223,6 +232,76 @@ RSpec.describe 'Calling WhatsApp calls API', type: :request do
       expect(response).to have_http_status(:unprocessable_entity)
       expect(response.parsed_body['error']).to eq('Call not found')
       expect(call.reload.status).to eq('in-progress')
+    end
+  end
+
+  describe 'POST /api/v1/accounts/{account.id}/whatsapp_calls/{id}/upload_recording' do
+    let(:recording) { Rack::Test::UploadedFile.new(StringIO.new('OggS recording'), 'audio/ogg', original_filename: 'call-recording.ogg') }
+
+    before do
+      call.update!(status: 'completed', accepted_by_agent: agent, meta: call.meta.merge('recording_enabled' => true))
+    end
+
+    def upload(file = recording, user = agent)
+      post call_url(:upload_recording), params: { recording: file }, headers: user.create_new_auth_token
+    end
+
+    it "attaches the recording to the call and shows it on the call's message" do
+      upload
+
+      expect(response).to have_http_status(:ok)
+      expect(call.reload.recording).to be_attached
+      expect(call.recording.filename.to_s).to eq('call-recording.ogg')
+      expect(response.parsed_body['recording_url']).to eq(call.recording_url)
+      expect(message.reload.content_attributes['data']['recording_url']).to eq(call.recording_url)
+      expect(message.push_event_data[:call][:recording_url]).to eq(call.recording_url)
+    end
+
+    it 'replaces an earlier upload' do
+      upload
+      first_blob_id = call.reload.recording.blob.id
+
+      upload(Rack::Test::UploadedFile.new(StringIO.new('OggS again'), 'audio/ogg', original_filename: 'call-recording.ogg'))
+
+      expect(response).to have_http_status(:ok)
+      expect(call.reload.recording.blob.id).not_to eq(first_blob_id)
+      expect(ActiveStorage::Attachment.where(record: call, name: 'recording').count).to eq(1)
+    end
+
+    it 'accepts the WebM the browser uploads when it cannot remux' do
+      upload(Rack::Test::UploadedFile.new(StringIO.new('webm'), 'audio/webm;codecs=opus', original_filename: 'call-recording.webm'))
+
+      expect(response).to have_http_status(:ok)
+    end
+
+    it 'returns 422 when the call was not recorded' do
+      call.update!(meta: call.meta.merge('recording_enabled' => false))
+
+      upload
+
+      expect(response).to have_http_status(:unprocessable_entity)
+      expect(response.parsed_body['error']).to eq(I18n.t('errors.whatsapp.calls.recording_disabled'))
+      expect(call.reload.recording).not_to be_attached
+    end
+
+    it 'rejects another agent of the inbox' do
+      upload(recording, other_agent)
+
+      expect(response).to have_http_status(:forbidden)
+      expect(call.reload.recording).not_to be_attached
+    end
+
+    it 'returns 422 for a file that is not audio' do
+      upload(Rack::Test::UploadedFile.new(StringIO.new('%PDF'), 'application/pdf', original_filename: 'call.pdf'))
+
+      expect(response).to have_http_status(:unprocessable_entity)
+    end
+
+    it 'returns 422 without a file' do
+      post call_url(:upload_recording), headers: agent.create_new_auth_token
+
+      expect(response).to have_http_status(:unprocessable_entity)
+      expect(response.parsed_body['error']).to eq(I18n.t('errors.whatsapp.calls.no_recording'))
     end
   end
 end

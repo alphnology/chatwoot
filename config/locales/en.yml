@@ -300,6 +300,19 @@ en:
         permanent_permission_exists: 'This contact already allows calls from this number. Try calling again.'
         permission_requested: 'Sent a call permission request to the contact. Try again once they accept.'
         permission_pending: 'Call permission request already sent recently. Try again once the contact accepts.'
+        transcription_not_supported: 'Call transcription is not available for WhatsApp calls yet'
+        invalid_ring_strategy: 'ring_strategy must be one of: %{strategies}'
+        seconds_out_of_range: '%{param} must be a whole number of seconds from %{min} to %{max}'
+        invalid_filter: '%{param} is not a valid call filter'
+        recording_not_allowed: 'Only the agent on the call can upload its recording'
+        invalid_recording: 'The recording must be an audio file (OGG or WebM) of at most %{max_size} MB'
+        call_hours:
+          no_open_days: 'The business hours are closed every day. Open at least one day before applying them to WhatsApp calls.'
+          too_many_entries: 'WhatsApp allows at most %{max} call-hour ranges per day'
+          overlapping: "Call hours on the same day can't overlap"
+          too_many_holidays: 'WhatsApp allows at most %{max} holidays in call hours'
+          invalid_time: 'Call hours must be times from 00:00 to 23:59'
+          close_before_open: 'Call hours must close after they open'
     dialogflow:
       invalid_credentials: 'Enter a JSON key from a Google Cloud service account for Dialogflow.'
       invalid_region: 'Select a supported Dialogflow region.'

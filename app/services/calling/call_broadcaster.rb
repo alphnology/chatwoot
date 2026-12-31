@@ -25,7 +25,7 @@ class Calling::CallBroadcaster
     payload = event_payload.merge(
       sdp_offer: call.sdp_offer,
       ice_servers: self.class.ice_servers,
-      recording_enabled: false,
+      recording_enabled: call.recording_enabled?,
       caller: caller_payload
     )
     broadcast(tokens, INCOMING, payload)

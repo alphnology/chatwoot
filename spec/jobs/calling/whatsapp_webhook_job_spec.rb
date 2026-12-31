@@ -103,11 +103,28 @@ RSpec.describe Calling::WhatsappWebhookJob do
       end
     end
 
-    it 'stays rejected when the contact declines' do
+    it 'is declined when REJECTED is processed before its terminate' do
       deliver(connect, call_status('RINGING'), call_status('REJECTED'), terminate)
 
       expect(call.reload).to have_attributes(status: 'rejected', end_reason: 'contact_rejected')
       expect(message.reload.content_attributes['data']).to include('status' => 'rejected')
+      expect(ActionCableBroadcastJob).to have_been_enqueued.with(anything, 'voice_call.ended', anything).once
+    end
+
+    it 'is declined when its terminate is processed before REJECTED' do
+      deliver(connect, call_status('RINGING'), terminate, call_status('REJECTED'))
+
+      expect(call.reload).to have_attributes(status: 'rejected', end_reason: 'contact_rejected', started_at: nil)
+      expect(message.reload.content_attributes['data']).to include('status' => 'rejected', 'end_reason' => 'contact_rejected')
+      expect(ActionCableBroadcastJob).to have_been_enqueued.with(anything, 'voice_call.ended', anything).once
+    end
+
+    it 'keeps a cancelled call cancelled when a late REJECTED arrives' do
+      call.update!(status: 'no-answer', end_reason: 'agent_cancelled')
+
+      deliver(terminate, call_status('REJECTED'))
+
+      expect(call.reload).to have_attributes(status: 'no-answer', end_reason: 'agent_cancelled')
     end
 
     it 'ends unanswered as no-answer' do

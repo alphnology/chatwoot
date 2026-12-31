@@ -355,6 +355,7 @@ Rails.application.routes.draw do
           # [ALPHNOLOGY] Community Edition places and answers WhatsApp calls with Octopus's own calling backend;
           # the enterprise block above owns these URLs when enterprise is on.
           unless ChatwootApp.enterprise?
+            resources :calls, only: [:index], controller: 'calling/calls'
             resources :whatsapp_calls, only: [:show], controller: 'calling/whatsapp_calls' do
               post :initiate, on: :collection
               member do
@@ -362,6 +363,7 @@ Rails.application.routes.draw do
                 post :reject
                 post :dismiss
                 post :terminate
+                post :upload_recording
               end
             end
           end
@@ -404,6 +406,10 @@ Rails.application.routes.draw do
               post :disable_whatsapp_calling, on: :member, controller: 'calling/inbox_settings'
               post :set_inbound_calls, on: :member, controller: 'calling/inbox_settings'
               post :set_whatsapp_callback_permission, on: :member, controller: 'calling/inbox_settings'
+              post :set_call_recording, on: :member, controller: 'calling/inbox_settings'
+              patch :call_routing, on: :member, controller: 'calling/inbox_settings'
+              get :whatsapp_call_hours, on: :member, to: 'calling/call_hours#show'
+              patch :whatsapp_call_hours, on: :member, to: 'calling/call_hours#update'
             end
 
             resource :csat_template, only: [:show, :create], controller: 'inbox_csat_templates' do

@@ -35,6 +35,8 @@
 #  index_calls_ringing_on_provider_and_created_at          (provider,created_at) WHERE ((status)::text = 'ringing'::text)
 #
 class Calling::Call < ApplicationRecord
+  include Rails.application.routes.url_helpers
+
   self.table_name = 'calls'
 
   # Display values the dashboard renders (components-next/message/constants.js VOICE_CALL_STATUS)
@@ -97,6 +99,15 @@ class Calling::Call < ApplicationRecord
     meta&.dig('sdp_offer')
   end
 
+  # Whether the agent's browser records this call: the inbox setting when the call was created
+  def recording_enabled?
+    meta&.dig('recording_enabled') == true
+  end
+
+  def recording_url
+    recording.attached? ? url_for(recording) : nil
+  end
+
   # The `call` object of a voice_call message (dashboard/helper/voice.js and bubbles/VoiceCall.vue read it)
   def push_event_data
     {
@@ -110,6 +121,7 @@ class Calling::Call < ApplicationRecord
       duration_seconds: duration_seconds,
       accepted_by_agent_id: accepted_by_agent_id,
       accepted_by_agent_name: accepted_by_agent&.available_name,
+      recording_url: recording_url,
       transcript: transcript
     }
   end

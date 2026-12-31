@@ -66,6 +66,15 @@ RSpec.describe 'Calling WhatsApp calls API: business-initiated calls', type: :re
       expect(response.parsed_body).not_to have_key('sdp_offer')
     end
 
+    it 'answers with recording on when the inbox records calls' do
+      channel.update!(provider_config: channel.provider_config.merge('recording_enabled' => true))
+      stub_connect(connect_success)
+
+      initiate(conversation_id: conversation.display_id)
+
+      expect(response.parsed_body['recording_enabled']).to be(true)
+    end
+
     it 'records an outgoing voice_call message from the agent' do
       stub_connect(connect_success)
 
