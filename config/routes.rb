@@ -384,6 +384,14 @@ Rails.application.routes.draw do
               resource :call_routing, only: [:update], controller: 'inboxes/call_routings'
               resource :whatsapp_call_hours, only: [:show, :update], controller: 'inboxes/whatsapp_call_hours'
             end
+            # [ALPHNOLOGY] Community Edition serves the WhatsApp calling settings the dashboard calls with
+            # Octopus's own calling backend; the enterprise block above owns these URLs when enterprise is on.
+            unless ChatwootApp.enterprise?
+              post :enable_whatsapp_calling, on: :member, controller: 'calling/inbox_settings'
+              post :disable_whatsapp_calling, on: :member, controller: 'calling/inbox_settings'
+              post :set_inbound_calls, on: :member, controller: 'calling/inbox_settings'
+              post :set_whatsapp_callback_permission, on: :member, controller: 'calling/inbox_settings'
+            end
 
             resource :csat_template, only: [:show, :create], controller: 'inbox_csat_templates' do
               post :analyze, on: :collection

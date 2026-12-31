@@ -289,6 +289,10 @@ en:
         contact_phone_required: 'Contact phone number is required'
         permission_request_failed: 'Failed to send call permission request'
         permission_window_closed: "This contact hasn't allowed calls and hasn't messaged you in the last 24 hours, so a call permission request can't be sent. Send them a message template first."
+        # [ALPHNOLOGY] errors of Octopus's own calling backend (Api::V1::Accounts::Calling::InboxSettingsController)
+        unsupported_inbox: 'WhatsApp calling is only available for WhatsApp Cloud inboxes'
+        feature_disabled: 'Voice calling is not enabled for this account'
+        boolean_required: '%{param} must be true or false'
     dialogflow:
       invalid_credentials: 'Enter a JSON key from a Google Cloud service account for Dialogflow.'
       invalid_region: 'Select a supported Dialogflow region.'

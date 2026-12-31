@@ -1,0 +1,68 @@
+# [ALPHNOLOGY] Octopus's own WhatsApp calling implementation (Community Edition), written from
+# Meta's Calling API docs. It maps the existing MIT `calls` table.
+#
+# == Schema Information
+#
+# Table name: calls
+#
+#  id                   :bigint           not null, primary key
+#  direction            :integer          not null
+#  duration_seconds     :integer
+#  end_reason           :string
+#  meta                 :jsonb
+#  provider             :integer          default("twilio"), not null
+#  ring_state           :jsonb            not null
+#  started_at           :datetime
+#  status               :string           default("ringing"), not null
+#  transcript           :text
+#  created_at           :datetime         not null
+#  updated_at           :datetime         not null
+#  accepted_by_agent_id :bigint
+#  account_id           :bigint           not null
+#  contact_id           :bigint           not null
+#  conversation_id      :bigint           not null
+#  inbox_id             :bigint           not null
+#  message_id           :bigint
+#  provider_call_id     :string           not null
+#
+# Indexes
+#
+#  index_calls_on_account_id_and_contact_id                (account_id,contact_id)
+#  index_calls_on_account_id_and_conversation_id           (account_id,conversation_id)
+#  index_calls_on_account_id_and_created_at                (account_id,created_at)
+#  index_calls_on_message_id                               (message_id)
+#  index_calls_on_provider_and_provider_call_id            (provider,provider_call_id) UNIQUE
+#  index_calls_ringing_on_provider_and_created_at          (provider,created_at) WHERE ((status)::text = 'ringing'::text)
+#
+class Calling::Call < ApplicationRecord
+  self.table_name = 'calls'
+
+  # Display values the dashboard renders (components-next/message/constants.js VOICE_CALL_STATUS)
+  STATUSES = %w[ringing in-progress completed no-answer failed rejected].freeze
+  ACTIVE_STATUSES = %w[ringing in-progress].freeze
+
+  enum :provider, { twilio: 0, whatsapp: 1 }
+  enum :direction, { incoming: 0, outgoing: 1 }
+
+  belongs_to :account
+  belongs_to :inbox
+  belongs_to :conversation
+  belongs_to :contact
+  belongs_to :message, optional: true
+  belongs_to :accepted_by_agent, class_name: 'User', optional: true
+
+  has_one_attached :recording
+
+  validates :provider_call_id, presence: true, uniqueness: { scope: :provider }
+  validates :provider, presence: true
+  validates :direction, presence: true
+  validates :status, inclusion: { in: STATUSES }
+
+  scope :ringing, -> { where(status: 'ringing') }
+  scope :active, -> { where(status: ACTIVE_STATUSES) }
+  scope :latest_first, -> { order(created_at: :desc) }
+
+  def active?
+    ACTIVE_STATUSES.include?(status)
+  end
+end
