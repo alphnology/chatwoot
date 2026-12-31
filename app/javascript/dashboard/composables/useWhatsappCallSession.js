@@ -297,6 +297,38 @@ const beaconTerminate = callId => {
   }
 };
 
+const G711_CODEC_PATTERN = /^a=rtpmap:(\d+) (PCMU|PCMA)\//i;
+const PAYLOAD_ATTRIBUTE_PATTERN = /^a=(rtpmap|fmtp|rtcp-fb):(\d+) /;
+
+// A number with G.711 enabled (call settings additional_codecs, there for SIP) offers PCMU/PCMA
+// ahead of Opus. Chrome then sends PCMU whatever the answer lists, and Meta drops the call after
+// ~20 s as receiving no media (138021). Answering from an Opus-only offer makes the browser send Opus.
+// An offer without Opus is left as it is.
+export const withoutG711Codecs = sdp => {
+  const lines = sdp.split('\r\n');
+  const g711PayloadTypes = new Set();
+  lines.forEach(line => {
+    const match = line.match(G711_CODEC_PATTERN);
+    if (match) g711PayloadTypes.add(match[1]);
+  });
+  const offersOpus = lines.some(line => /^a=rtpmap:\d+ opus\//i.test(line));
+  if (!g711PayloadTypes.size || !offersOpus) return sdp;
+
+  return lines
+    .filter(line => {
+      const match = line.match(PAYLOAD_ATTRIBUTE_PATTERN);
+      return !(match && g711PayloadTypes.has(match[2]));
+    })
+    .map(line => {
+      if (!line.startsWith('m=audio ')) return line;
+      // m=audio <port> <proto> <payload types...>
+      const [media, port, proto, ...payloadTypes] = line.split(' ');
+      const kept = payloadTypes.filter(type => !g711PayloadTypes.has(type));
+      return [media, port, proto, ...kept].join(' ');
+    })
+    .join('\r\n');
+};
+
 export const hasActiveWhatsappCall = () => !!(activeCallId || pc);
 
 export const isLocalWhatsappCall = callId =>
@@ -308,7 +340,10 @@ export function useWhatsappCallSession() {
     localStream = await navigator.mediaDevices.getUserMedia({ audio: true });
     buildPeerConnection(iceServers);
     localStream.getTracks().forEach(t => pc.addTrack(t, localStream));
-    await pc.setRemoteDescription({ type: 'offer', sdp: sdpOffer });
+    await pc.setRemoteDescription({
+      type: 'offer',
+      sdp: withoutG711Codecs(sdpOffer),
+    });
     const answer = await pc.createAnswer();
     await pc.setLocalDescription(answer);
     await waitForIceGatheringComplete(pc);
