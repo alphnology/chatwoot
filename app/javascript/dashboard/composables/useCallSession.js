@@ -202,6 +202,10 @@ const buildCallActions = ({ callsStore, whatsappSession, t }) => {
   // call fails the call should stay surfaced so the agent can retry instead of
   // disappearing while the backend still rings.
   const rejectIncomingCall = async callSid => {
+    // A reject racing an accept would tear down the WebRTC session of the call being answered
+    // while Meta connects it, leaving the caller in silence with no card to hang up from
+    if (globalIsJoining.value) return;
+
     const call = findCall(callSid);
     try {
       if (isWhatsappCall(call) && call?.callId) {

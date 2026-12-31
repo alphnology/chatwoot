@@ -16,6 +16,10 @@ class Webhooks::WhatsappEventsJob < MutexApplicationJob
     end
 
     track_messaging_account(channel, params)
+
+    # [ALPHNOLOGY] Community Edition hands `calls` webhooks to Octopus's own calling backend
+    return Calling::WhatsappWebhookJob.perform_later(channel.inbox, params.dig(:entry, 0, :changes, 0, :value)) if community_calls_event?(params)
+
     sender_id = contact_sender_id(params)
     return process_events(channel, params) if sender_id.blank?
 
@@ -127,6 +131,11 @@ class Webhooks::WhatsappEventsJob < MutexApplicationJob
     messaging_account_id = params.dig(:entry, 0, :id)
     channel.confirm_messaging_account(messaging_account_id)
     channel.record_webhook_messaging_account(messaging_account_id)
+  end
+
+  # [ALPHNOLOGY] the enterprise edition handles `calls` itself
+  def community_calls_event?(params)
+    !ChatwootApp.enterprise? && params.dig(:entry, 0, :changes, 0, :field) == 'calls'
   end
 
   # Echo payloads reverse the fields — `from` is the business number and `to` is the contact.

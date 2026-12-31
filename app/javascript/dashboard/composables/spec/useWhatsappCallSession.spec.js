@@ -4,7 +4,107 @@ import {
   sendWhatsappDigits,
   setWhatsappCallOnHold,
   useWhatsappCallSession,
+  withoutG711Codecs,
 } from '../useWhatsappCallSession';
+
+// The audio section of a Meta offer for a number with additional_codecs PCMA and PCMU
+const metaOffer = [
+  'v=0',
+  'a=ice-lite',
+  'm=audio 3480 UDP/TLS/RTP/SAVPF 0 8 111 126',
+  'c=IN IP4 57.144.79.49',
+  'a=rtcp-mux',
+  'a=rtpmap:0 PCMU/8000',
+  'a=rtpmap:8 PCMA/8000',
+  'a=rtpmap:111 opus/48000/2',
+  'a=rtcp-fb:111 transport-cc',
+  'a=fmtp:111 minptime=20;useinbandfec=1',
+  'a=rtpmap:126 telephone-event/8000',
+  '',
+].join('\r\n');
+
+describe('withoutG711Codecs', () => {
+  it('answers from Opus and telephone events only, so the browser sends Opus', () => {
+    expect(withoutG711Codecs(metaOffer)).toBe(
+      [
+        'v=0',
+        'a=ice-lite',
+        'm=audio 3480 UDP/TLS/RTP/SAVPF 111 126',
+        'c=IN IP4 57.144.79.49',
+        'a=rtcp-mux',
+        'a=rtpmap:111 opus/48000/2',
+        'a=rtcp-fb:111 transport-cc',
+        'a=fmtp:111 minptime=20;useinbandfec=1',
+        'a=rtpmap:126 telephone-event/8000',
+        '',
+      ].join('\r\n')
+    );
+  });
+
+  it('leaves an Opus-only offer as it is', () => {
+    const opusOnly = withoutG711Codecs(metaOffer);
+
+    expect(withoutG711Codecs(opusOnly)).toBe(opusOnly);
+  });
+
+  it('leaves an offer without Opus as it is', () => {
+    const g711Only = [
+      'm=audio 3480 UDP/TLS/RTP/SAVPF 0 8',
+      'a=rtpmap:0 PCMU/8000',
+      'a=rtpmap:8 PCMA/8000',
+    ].join('\r\n');
+
+    expect(withoutG711Codecs(g711Only)).toBe(g711Only);
+  });
+});
+
+describe('prepareInboundAnswer', () => {
+  afterEach(() => {
+    cleanupWhatsappSession();
+    vi.unstubAllGlobals();
+  });
+
+  it('answers the offer without its G.711 codecs', async () => {
+    const peerConnection = {
+      addTrack: vi.fn(),
+      close: vi.fn(),
+      iceGatheringState: 'complete',
+      localDescription: { type: 'answer', sdp: 'answer' },
+      setRemoteDescription: vi.fn(),
+      createAnswer: vi
+        .fn()
+        .mockResolvedValue({ type: 'answer', sdp: 'answer' }),
+      setLocalDescription: vi.fn(),
+    };
+    vi.stubGlobal(
+      'MediaStream',
+      vi.fn(function MediaStreamMock() {
+        return { getTracks: () => [] };
+      })
+    );
+    vi.stubGlobal(
+      'RTCPeerConnection',
+      vi.fn(function RTCPeerConnectionMock() {
+        return peerConnection;
+      })
+    );
+    vi.stubGlobal('navigator', {
+      mediaDevices: {
+        getUserMedia: vi.fn().mockResolvedValue({ getTracks: () => [] }),
+      },
+    });
+
+    await useWhatsappCallSession().prepareInboundAnswer(metaOffer, []);
+
+    expect(peerConnection.setRemoteDescription).toHaveBeenCalledWith({
+      type: 'offer',
+      sdp: withoutG711Codecs(metaOffer),
+    });
+    expect(
+      peerConnection.setRemoteDescription.mock.calls[0][0].sdp
+    ).not.toContain('PCMU');
+  });
+});
 
 describe('sendWhatsappDigits', () => {
   let peerConnection;

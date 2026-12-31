@@ -177,3 +177,24 @@ describe('CallCard keypad', () => {
     ).toBe(false);
   });
 });
+
+describe('CallCard while an accept is on its way', () => {
+  const incoming = isJoining =>
+    mountCard(
+      { provider: 'whatsapp', status: 'ringing' },
+      { state: VOICE_CALL_DIRECTION.INCOMING, showMute: false, isJoining }
+    );
+  const buttonsDisabled = wrapper =>
+    wrapper
+      .findAll('button')
+      .filter(button => button.attributes('icon') === 'i-ph-phone-bold')
+      .map(button => button.attributes('disabled') !== undefined);
+
+  it('disables accept and reject until the accept settles', () => {
+    expect(buttonsDisabled(incoming(true))).toEqual([true, true]);
+  });
+
+  it('keeps both buttons usable while the call rings', () => {
+    expect(buttonsDisabled(incoming(false))).toEqual([false, false]);
+  });
+});

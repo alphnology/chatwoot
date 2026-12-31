@@ -289,6 +289,30 @@ en:
         contact_phone_required: 'Contact phone number is required'
         permission_request_failed: 'Failed to send call permission request'
         permission_window_closed: "This contact hasn't allowed calls and hasn't messaged you in the last 24 hours, so a call permission request can't be sent. Send them a message template first."
+        # [ALPHNOLOGY] errors of Octopus's own calling backend (Api::V1::Accounts::Calling::*)
+        unsupported_inbox: 'WhatsApp calling is only available for WhatsApp Cloud inboxes'
+        feature_disabled: 'Voice calling is not enabled for this account'
+        boolean_required: '%{param} must be true or false'
+        not_answered: 'This call has not been answered yet'
+        receiver_uncallable: "This contact can't receive WhatsApp calls. They may need to update WhatsApp or accept its latest terms."
+        duplicate_call: 'This contact is already on a call. Try again when it ends.'
+        call_limit_reached: 'The daily limit of WhatsApp calls for this number has been reached. Try again later.'
+        permanent_permission_exists: 'This contact already allows calls from this number. Try calling again.'
+        permission_requested: 'Sent a call permission request to the contact. Try again once they accept.'
+        permission_pending: 'Call permission request already sent recently. Try again once the contact accepts.'
+        transcription_not_supported: 'Call transcription is not available for WhatsApp calls yet'
+        invalid_ring_strategy: 'ring_strategy must be one of: %{strategies}'
+        seconds_out_of_range: '%{param} must be a whole number of seconds from %{min} to %{max}'
+        invalid_filter: '%{param} is not a valid call filter'
+        recording_not_allowed: 'Only the agent on the call can upload its recording'
+        invalid_recording: 'The recording must be an audio file (OGG or WebM) of at most %{max_size} MB'
+        call_hours:
+          no_open_days: 'The business hours are closed every day. Open at least one day before applying them to WhatsApp calls.'
+          too_many_entries: 'WhatsApp allows at most %{max} call-hour ranges per day'
+          overlapping: "Call hours on the same day can't overlap"
+          too_many_holidays: 'WhatsApp allows at most %{max} holidays in call hours'
+          invalid_time: 'Call hours must be times from 00:00 to 23:59'
+          close_before_open: 'Call hours must close after they open'
     dialogflow:
       invalid_credentials: 'Enter a JSON key from a Google Cloud service account for Dialogflow.'
       invalid_region: 'Select a supported Dialogflow region.'
@@ -511,6 +535,16 @@ en:
       whatsapp_call:
         permission_requested: 'Sent a call permission request to %{contact_name}.'
         permission_granted: '%{contact_name} accepted the call permission request.'
+        # [ALPHNOLOGY] call permission replies recorded by Octopus's own calling backend
+        permission_granted_permanent: '%{contact_name} allowed calls at any time.'
+        permission_granted_temporary:
+          one: '%{contact_name} allowed calls for %{count} day.'
+          other: '%{contact_name} allowed calls for %{count} days.'
+        permission_granted_by_call:
+          one: '%{contact_name} called, so calls to them are allowed for %{count} day.'
+          other: '%{contact_name} called, so calls to them are allowed for %{count} days.'
+        permission_declined: '%{contact_name} declined calls.'
+        permission_revoked_automatically: 'Calls to %{contact_name} are no longer allowed: WhatsApp revoked the permission after unanswered calls.'
       csat:
         not_sent_due_to_messaging_window: 'CSAT survey not sent due to outgoing message restrictions'
       auto_resolve:

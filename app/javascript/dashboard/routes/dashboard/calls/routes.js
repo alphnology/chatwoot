@@ -16,6 +16,8 @@ export const routes = [
       installationTypes: [
         INSTALLATION_TYPES.CLOUD,
         INSTALLATION_TYPES.ENTERPRISE,
+        // [ALPHNOLOGY] served on community by Octopus's own calling backend
+        INSTALLATION_TYPES.COMMUNITY,
       ],
     },
   },

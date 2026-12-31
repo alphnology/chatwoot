@@ -253,3 +253,5 @@ class Channel::Whatsapp < ApplicationRecord
 end
 
 Channel::Whatsapp.prepend_mod_with('Channel::Whatsapp')
+# [ALPHNOLOGY] Community Edition keeps the WhatsApp call settings of Octopus's own calling backend in provider_config
+Channel::Whatsapp.include(Calling::WhatsappChannelSettings) unless ChatwootApp.enterprise?

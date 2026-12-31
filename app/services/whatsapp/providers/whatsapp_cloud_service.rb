@@ -235,3 +235,6 @@ class Whatsapp::Providers::WhatsappCloudService < Whatsapp::Providers::BaseServi
 end
 
 Whatsapp::Providers::WhatsappCloudService.prepend_mod_with('Whatsapp::Providers::WhatsappCloudService')
+# [ALPHNOLOGY] Calling API settings (update_calling_status, update_callback_permission_status) for Octopus's own
+# calling backend; included here, beside the enterprise hook, because the class body is at its RuboCop length limit.
+Whatsapp::Providers::WhatsappCloudService.include(Calling::WhatsappCloudSettings)

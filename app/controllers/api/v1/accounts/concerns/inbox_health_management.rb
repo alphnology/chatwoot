@@ -68,9 +68,20 @@ module Api::V1::Accounts::Concerns::InboxHealthManagement
   private
 
   def fetch_health_data
-    return Whatsapp::HealthService.new(@inbox.channel).sync_health_status!(include_business_profile: true) if whatsapp_cloud_channel?
+    if whatsapp_cloud_channel?
+      health_data = Whatsapp::HealthService.new(@inbox.channel).sync_health_status!(include_business_profile: true)
+      # [ALPHNOLOGY] adds the WhatsApp calling checks of Octopus's own calling backend
+      return with_community_calling_health(health_data)
+    end
 
     Twilio::HealthService.new(channel: @inbox.channel).perform
+  end
+
+  # [ALPHNOLOGY] Community Edition: the `calling` block WhatsappCallingHealth.vue reads, for inboxes with calling on
+  def with_community_calling_health(health_data)
+    return health_data if ChatwootApp.enterprise? || !@inbox.channel.voice_enabled?
+
+    health_data.merge(calling: Calling::WhatsappHealth.new(@inbox.channel).perform)
   end
 
   def register_channel_webhook

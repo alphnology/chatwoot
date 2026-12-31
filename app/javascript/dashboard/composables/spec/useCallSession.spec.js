@@ -7,6 +7,8 @@ const mocks = vi.hoisted(() => ({
   setMuted: vi.fn(),
   setWhatsappCallOnHold: vi.fn(),
   useAlert: vi.fn(),
+  acceptIncomingCall: vi.fn(),
+  rejectIncomingCall: vi.fn(),
 }));
 
 vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: key => key }) }));
@@ -18,10 +20,14 @@ vi.mock('dashboard/api/channel/voice/twilioVoiceClient', () => ({
   default: { setMuted: mocks.setMuted, endClientCall: vi.fn() },
 }));
 vi.mock('dashboard/composables/useWhatsappCallSession', () => ({
-  useWhatsappCallSession: () => ({}),
+  useWhatsappCallSession: () => ({
+    acceptIncomingCall: mocks.acceptIncomingCall,
+    rejectIncomingCall: mocks.rejectIncomingCall,
+  }),
   setWhatsappCallOnHold: mocks.setWhatsappCallOnHold,
   sendWhatsappTerminateBeacon: vi.fn(),
   cleanupWhatsappSession: vi.fn(),
+  isLocalWhatsappCall: vi.fn(),
 }));
 
 describe('holdCall', () => {
@@ -91,5 +97,52 @@ describe('holdCall', () => {
     expect(mocks.useAlert).toHaveBeenCalledWith(
       'CONVERSATION.VOICE_WIDGET.HOLD_FAILED'
     );
+  });
+});
+
+describe('rejectIncomingCall', () => {
+  let callsStore;
+
+  beforeEach(() => {
+    setActivePinia(createPinia());
+    callsStore = useCallsStore();
+    callsStore.addCall({
+      callSid: 'wacid.1',
+      callId: 7,
+      conversationId: 12,
+      inboxId: 3,
+      provider: 'whatsapp',
+      callDirection: 'inbound',
+      sdpOffer: 'offer',
+    });
+  });
+
+  it('leaves a WhatsApp call being accepted alone, so its audio survives', async () => {
+    let finishAccept;
+    mocks.acceptIncomingCall.mockReturnValue(
+      new Promise(resolve => {
+        finishAccept = resolve;
+      })
+    );
+    const actions = useCallActions();
+
+    const joining = actions.joinCall({
+      conversationId: 12,
+      inboxId: 3,
+      callSid: 'wacid.1',
+    });
+    await actions.rejectIncomingCall('wacid.1');
+    finishAccept();
+    await joining;
+
+    expect(mocks.rejectIncomingCall).not.toHaveBeenCalled();
+    expect(callsStore.activeCall?.callSid).toBe('wacid.1');
+  });
+
+  it('rejects a ringing WhatsApp call', async () => {
+    await useCallActions().rejectIncomingCall('wacid.1');
+
+    expect(mocks.rejectIncomingCall).toHaveBeenCalledWith(7);
+    expect(callsStore.calls).toHaveLength(0);
   });
 });

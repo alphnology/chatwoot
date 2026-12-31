@@ -41,6 +41,11 @@ const props = defineProps({
     type: Boolean,
     default: false,
   },
+  // An accept is on its way: a reject now would tear down the call being answered
+  isJoining: {
+    type: Boolean,
+    default: false,
+  },
 });
 
 defineEmits([
@@ -242,6 +247,8 @@ const channelIcon = computed(() =>
             v-tooltip.top="$t('CONVERSATION.VOICE_WIDGET.JOIN_CALL')"
             icon="i-ph-phone-bold"
             teal
+            :is-loading="isJoining"
+            :disabled="isJoining"
             class="!rounded-full"
             @click="$emit('accept')"
           />
@@ -277,6 +284,7 @@ const channelIcon = computed(() =>
             "
             icon="i-ph-phone-bold"
             ruby
+            :disabled="isJoining && !isOngoing"
             class="!rounded-full rotate-[135deg]"
             @click="isOngoing ? $emit('end') : $emit('reject')"
           />

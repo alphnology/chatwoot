@@ -197,7 +197,8 @@ if resource.channel_type == 'Channel::Whatsapp' && resource.channel.respond_to?(
   json.inbound_calls_enabled resource.channel.inbound_calls_enabled?
   json.recording_enabled resource.channel.try(:recording_enabled?)
   json.transcription_enabled resource.channel.try(:transcription_enabled?)
-  json.partial! 'api/v1/models/call_routing', channel: resource.channel if ChatwootApp.enterprise?
+  # [ALPHNOLOGY] also in Community Edition, from Octopus's own calling backend (Calling::WhatsappChannelSettings)
+  json.partial! 'api/v1/models/call_routing', channel: resource.channel
 end
 
 ## Bandwidth SMS callback authentication
