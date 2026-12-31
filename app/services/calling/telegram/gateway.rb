@@ -23,6 +23,7 @@ class Calling::Telegram::Gateway
   VPN_ADDRESSES = IPAddr.new('100.64.0.0/10')
   UNAUTHORIZED = 401
   STALE_REVISION = 412
+  FORBIDDEN = 403
   NOT_FOUND = 404
   TOO_MANY_REQUESTS = 429
 
@@ -98,6 +99,18 @@ class Calling::Telegram::Gateway
 
   def call(call_id)
     request(:get, "calls/#{call_id}")
+  end
+
+  # Calls a Telegram user for a person who talks from a browser. The caller chooses the call's id, a new UUID.
+  def place_call(account_id, call_id:, telegram_user_id:, username:, record:)
+    body = { id: call_id, telegram_user_id: telegram_user_id, username: username,
+             browser_audio: true, record: record, recording_consent_confirmed: record }.compact
+    request(:post, "accounts/#{account_id}/calls", body: body)
+  rescue Error => e
+    message = { NOT_FOUND => 'outgoing_unsupported', FORBIDDEN => 'outgoing_unsupported', TOO_MANY_REQUESTS => 'too_many_calls' }[e.http_status]
+    raise if message.blank?
+
+    raise Error.new(I18n.t("errors.telegram_calls.#{message}"), http_status: e.http_status)
   end
 
   # Answers the call for a person who talks from a browser, who must then connect within a few seconds

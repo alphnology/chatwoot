@@ -518,7 +518,7 @@ class ActionCableConnector extends BaseActionCableConnector {
   // contact answers. Flip active (timer starts) and arm the recorder.
   // eslint-disable-next-line class-methods-use-this
   onVoiceCallOutboundAccepted = data => {
-    if (data?.provider !== VOICE_CALL_PROVIDERS.WHATSAPP) return;
+    if (!isWebrtcCallProvider(data?.provider)) return;
     const store = useCallsStore();
     if (!store.calls.some(c => c.callSid === data.call_id)) return;
     store.setCallActive(data.call_id);

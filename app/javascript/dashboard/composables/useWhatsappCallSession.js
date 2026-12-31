@@ -457,8 +457,30 @@ export function useWhatsappCallSession() {
     }
   };
 
+  const initiateTelegramCall = async target => {
+    const sdpOffer = await prepareOutboundOffer([]);
+    const response = await TelegramCallsAPI.initiate(target, sdpOffer);
+    activeCallId = response.id;
+    activeProvider = VOICE_CALL_PROVIDERS.TELEGRAM;
+    callRecordingEnabled = false;
+    try {
+      await pc.setRemoteDescription({
+        type: 'answer',
+        sdp: response.sdp_answer,
+      });
+    } catch (e) {
+      // The contact's phone is already ringing
+      TelegramCallsAPI.terminate(response.id).catch(() => {});
+      throw e;
+    }
+    return response;
+  };
+
   // target: { conversationId } or { contactId, inboxId }
-  const initiateOutboundCall = async target => {
+  const initiateOutboundCall = async (
+    target,
+    provider = VOICE_CALL_PROVIDERS.WHATSAPP
+  ) => {
     // Module-scoped lock + active-session guard so a second click — from the
     // same composable instance OR a different one (header vs contact panel)
     // OR while a call is already live — can't tear down the in-flight setup
@@ -469,6 +491,9 @@ export function useWhatsappCallSession() {
       return { status: VOICE_CALL_OUTBOUND_INIT_STATUS.LOCKED };
     isInitiatingOutbound.value = true;
     try {
+      if (provider === VOICE_CALL_PROVIDERS.TELEGRAM)
+        return await initiateTelegramCall(target);
+
       const sdpOffer = await prepareOutboundOffer();
       const response = await WhatsappCallsAPI.initiate(target, sdpOffer);
       if (response?.id) {

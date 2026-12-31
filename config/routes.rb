@@ -358,6 +358,7 @@ Rails.application.routes.draw do
           unless ChatwootApp.enterprise?
             resources :calls, only: [:index], controller: 'calling/calls'
             resources :telegram_calls, only: [:show], controller: 'calling/telegram_calls' do
+              post :initiate, on: :collection
               member do
                 post :accept
                 post :reject

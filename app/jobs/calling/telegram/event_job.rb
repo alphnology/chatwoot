@@ -8,9 +8,11 @@ class Calling::Telegram::EventJob < MutexApplicationJob
   retry_on Calling::ProviderError, wait: 2.seconds, attempts: 5
 
   def perform(connection, event)
+    service = Calling::Telegram::EventService.new(connection: connection, event: event)
+    # A recording starts as the call is answered. It leaves the call as it is, so it must not hold up the answer.
+    return service.perform if event['type'] == 'recording.state'
+
     lock_key = format(Calling::WhatsappWebhookJob::LOCK_KEY, inbox_id: connection.inbox_id, call_id: event.dig('data', 'call_id'))
-    with_lock(lock_key, Calling::WhatsappWebhookJob::LOCK_TIMEOUT) do
-      Calling::Telegram::EventService.new(connection: connection, event: event).perform
-    end
+    with_lock(lock_key, Calling::WhatsappWebhookJob::LOCK_TIMEOUT) { service.perform }
   end
 end

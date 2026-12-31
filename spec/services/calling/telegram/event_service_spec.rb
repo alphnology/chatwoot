@@ -196,6 +196,53 @@ RSpec.describe Calling::Telegram::EventService do
     end
   end
 
+  describe 'a call to a contact' do
+    let(:conversation) { create(:conversation, account: account, inbox: inbox) }
+
+    before do
+      message = create(:message, conversation: conversation, account: account, inbox: inbox, message_type: :outgoing, content_type: :voice_call,
+                                 content_attributes: { data: { status: 'ringing' } })
+      create(:calling_call, conversation: conversation, message: message, provider: :telegram, provider_call_id: call_id,
+                            direction: :outgoing, status: 'ringing', accepted_by_agent: agent)
+    end
+
+    def finish(state, reason)
+      stub_gateway(:get, "calls/#{call_id}", gateway_call(call_id, state: state, end_reason: reason))
+      handle('call.state', state: state)
+      call.reload
+    end
+
+    it 'starts when they answer, once' do
+      2.times { handle('call.state', state: 'ACTIVE') }
+
+      expect(call).to have_attributes(status: 'in-progress', started_at: be_present)
+      expect(call.message.content_attributes['data']).to include('status' => 'in-progress')
+      expect(ActionCableBroadcastJob).to have_been_enqueued.with([agent.pubsub_token], 'voice_call.outbound_accepted',
+                                                                 hash_including(id: call.id)).once
+    end
+
+    it 'says why it was not answered' do
+      expect(finish('ENDED', 'BUSY')).to have_attributes(status: 'no-answer', end_reason: 'contact_busy')
+    end
+
+    it 'says when Telegram does not allow it' do
+      expect(finish('FAILED', 'NOT_ALLOWED')).to have_attributes(status: 'failed', end_reason: 'contact_not_allowed')
+    end
+
+    it 'was not answered when the gateway gives no reason or is away' do
+      stub_request(:get, gateway_api("calls/#{call_id}")).to_raise(Errno::ECONNREFUSED)
+      handle('call.state', state: 'ENDED')
+
+      expect(call).to have_attributes(status: 'no-answer', end_reason: 'not_answered')
+    end
+
+    it 'names the time limit instead of the contact' do
+      handle('call.state', state: 'ACTIVE')
+
+      expect(finish('ENDED', 'TIME_LIMIT')).to have_attributes(status: 'completed', end_reason: 'time_limit')
+    end
+  end
+
   it 'attaches the finished recording to the call' do
     ring
     stub_request(:get, gateway_api("calls/#{call_id}/recording")).to_return(status: 200, body: 'RIFF-audio')

@@ -326,6 +326,12 @@ en:
       code_too_soon: 'Telegram codes can be requested once every 5 minutes. Try again in a moment.'
       no_login: 'Ask for a new code first'
       not_available: 'Telegram Calls is not turned on for this account'
+      unknown_contact: 'We only know Telegram contacts who have called or written before'
+      outgoing_unsupported: 'Calling contacts is not turned on at the voice gateway'
+      too_many_calls: 'This Telegram number reached its limit of outgoing calls for now. Try again later.'
+      contact_unknown: "Telegram doesn't let this number call them yet. They can call it first."
+      contact_not_allowed: "Their Telegram privacy settings don't allow this call"
+      rate_limited: 'Telegram allows no more calls from this number for now. Try again later.'
       messages_unsupported: 'This inbox only takes calls, so the message was not sent'
     dialogflow:
       invalid_credentials: 'Enter a JSON key from a Google Cloud service account for Dialogflow.'

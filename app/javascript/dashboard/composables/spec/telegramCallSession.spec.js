@@ -8,7 +8,12 @@ import {
 } from '../useWhatsappCallSession';
 
 vi.mock('dashboard/api/channel/telegram/telegramCallsAPI', () => ({
-  default: { accept: vi.fn(), reject: vi.fn(), terminate: vi.fn() },
+  default: {
+    accept: vi.fn(),
+    initiate: vi.fn(),
+    reject: vi.fn(),
+    terminate: vi.fn(),
+  },
 }));
 vi.mock('dashboard/api/channel/whatsapp/whatsappCallsAPI', () => ({
   default: { accept: vi.fn(), reject: vi.fn(), terminate: vi.fn() },
@@ -97,6 +102,36 @@ describe('Telegram calls in the browser call session', () => {
     expect(TelegramCallsAPI.reject).toHaveBeenCalledWith(8);
     expect(WhatsappCallsAPI.terminate).not.toHaveBeenCalled();
     expect(WhatsappCallsAPI.reject).not.toHaveBeenCalled();
+  });
+
+  it('calls a contact and applies the answer of the gateway', async () => {
+    const target = { conversationId: 5 };
+    const placed = { id: 9, call_id: 'uuid', sdp_answer: 'answer' };
+    TelegramCallsAPI.initiate.mockResolvedValue(placed);
+
+    expect(await session.initiateOutboundCall(target, 'telegram')).toBe(placed);
+    expect(TelegramCallsAPI.initiate).toHaveBeenCalledWith(
+      target,
+      'offer true'
+    );
+    expect(connection.config).toEqual({});
+    expect(connection.setRemoteDescription).toHaveBeenCalledWith({
+      type: 'answer',
+      sdp: 'answer',
+    });
+    await session.endActiveCall();
+    expect(TelegramCallsAPI.terminate).toHaveBeenCalledWith(9);
+  });
+
+  it('releases the microphone when a contact cannot be called', async () => {
+    TelegramCallsAPI.initiate.mockRejectedValue(new Error('not allowed'));
+
+    await expect(
+      session.initiateOutboundCall({ conversationId: 5 }, 'telegram')
+    ).rejects.toThrow('not allowed');
+    expect(track.stop).toHaveBeenCalled();
+    expect(hasActiveWhatsappCall()).toBe(false);
+    expect(session.isInitiating.value).toBe(false);
   });
 
   it('hangs up when the page closes', async () => {

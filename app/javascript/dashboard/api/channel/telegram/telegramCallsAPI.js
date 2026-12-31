@@ -6,6 +6,18 @@ class TelegramCallsAPI extends ApiClient {
     super('telegram_calls', { accountScoped: true });
   }
 
+  // Either conversationId, or contactId + inboxId. The response carries the voice gateway's answer.
+  initiate({ conversationId, contactId, inboxId }, sdpOffer) {
+    return axios
+      .post(`${this.url}/initiate`, {
+        conversation_id: conversationId,
+        contact_id: contactId,
+        inbox_id: inboxId,
+        sdp_offer: sdpOffer,
+      })
+      .then(r => r.data);
+  }
+
   // Sends the browser's offer; the response carries the voice gateway's answer
   accept(callId, sdpOffer) {
     return axios

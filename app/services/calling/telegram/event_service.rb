@@ -5,6 +5,10 @@ class Calling::Telegram::EventService
   # What a call becomes when the gateway reports its end
   FINAL_STATUSES = { 'in-progress' => 'completed', 'ringing' => 'no-answer' }.freeze
   END_REASONS = { 'completed' => 'contact_ended', 'no-answer' => 'not_answered', 'failed' => 'failed' }.freeze
+  # Why the gateway says a call to a contact was not possible, as our own end reasons
+  REFUSALS = { 'UNKNOWN_USER' => 'contact_unknown', 'NOT_ALLOWED' => 'contact_not_allowed', 'RATE_LIMITED' => 'rate_limited' }.freeze
+  UNANSWERED_REASONS = { 'BUSY' => 'contact_busy', **REFUSALS }.freeze
+  COMPLETED_REASONS = { 'TIME_LIMIT' => 'time_limit', 'HANGUP' => 'agent_ended' }.freeze
 
   # event: the webhook body
   pattr_initialize [:connection!, :event!]
@@ -16,7 +20,7 @@ class Calling::Telegram::EventService
 
     case event['type']
     when 'call.caller' then name_caller
-    when 'call.state' then finish
+    when 'call.state' then change_state
     when 'recording.state' then fetch_recording
     end
   end
@@ -51,20 +55,41 @@ class Calling::Telegram::EventService
     Calling::Telegram::RecordingJob.perform_later(call.id) if data['status'] == 'READY'
   end
 
-  def finish
-    return unless Calling::Telegram::Gateway::ENDED_STATES.include?(data['state'])
+  def change_state
+    return finish if Calling::Telegram::Gateway::ENDED_STATES.include?(data['state'])
 
+    contact_answered if data['state'] == 'ACTIVE' && call.outgoing?
+  end
+
+  def contact_answered
+    answered = call.with_lock { call.status == 'ringing' && call.update!(status: 'in-progress', started_at: Time.current) }
+    return unless answered
+
+    call.sync_message!
+    Calling::CallBroadcaster.new(call).outbound_accepted
+  end
+
+  def finish
     # An agent who declined or hung up already ended the call
-    ended = call.with_lock { call.active? && call.update!(final_changes) }
+    reason = gateway_end_reason if call.active?
+    ended = call.with_lock { call.active? && call.update!(final_changes(reason)) }
     return unless ended
 
     call.sync_message!
     Calling::CallBroadcaster.new(call).ended
   end
 
-  def final_changes
+  # Only adds detail, so the call ends without it
+  def gateway_end_reason
+    gateway_call['end_reason']
+  rescue Calling::ProviderError
+    nil
+  end
+
+  def final_changes(gateway_reason)
     status = data['state'] == 'FAILED' ? 'failed' : FINAL_STATUSES.fetch(call.status)
     duration = (Time.current - call.started_at).to_i if call.started_at.present?
-    { status: status, end_reason: END_REASONS.fetch(status), duration_seconds: duration }
+    reasons = status == 'completed' ? COMPLETED_REASONS : UNANSWERED_REASONS
+    { status: status, end_reason: reasons.fetch(gateway_reason, END_REASONS.fetch(status)), duration_seconds: duration }
   end
 end

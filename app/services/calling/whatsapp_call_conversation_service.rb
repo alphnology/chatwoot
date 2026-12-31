@@ -12,11 +12,15 @@ class Calling::WhatsappCallConversationService
     contact_inbox = find_or_create_contact_inbox
     conversations = contact_inbox.conversations
     conversation = inbox.lock_to_single_conversation ? conversations.last : conversations.where.not(status: :resolved).last
-    conversation || Conversation.create!(account_id: inbox.account_id, inbox_id: inbox.id, contact_id: contact.id,
-                                         contact_inbox_id: contact_inbox.id)
+    conversation || Conversation.create!(account_id: inbox.account_id, inbox_id: inbox.id, contact_id: contact_inbox.contact_id,
+                                         contact_inbox_id: contact_inbox.id, **new_conversation_attributes)
   end
 
   private
+
+  def new_conversation_attributes
+    {}
+  end
 
   def find_or_create_contact_inbox
     contact_inbox = contact.contact_inboxes.where(inbox_id: inbox.id).order(:updated_at).last

@@ -4,8 +4,9 @@ import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
 import { useMapGetter, useStore } from 'dashboard/composables/store';
 import {
-  canPlaceCalls,
+  canCallContact,
   getVoiceCallProvider,
+  isWebrtcCallProvider,
   VOICE_CALL_PROVIDERS,
 } from 'dashboard/helper/inbox';
 import {
@@ -47,26 +48,34 @@ const callsStore = useCallsStore();
 const inboxesList = useMapGetter('inboxes/getInboxes');
 const contactsUiFlags = useMapGetter('contacts/getUIFlags');
 
-const voiceInboxes = computed(() =>
-  (inboxesList.value || []).filter(canPlaceCalls)
-);
-const hasVoiceInboxes = computed(() => voiceInboxes.value.length > 0);
+const getContact = useMapGetter('contacts/getContact');
+
+// Twilio and WhatsApp call the contact's phone number, Telegram the Telegram user the contact is
+const voiceInboxes = computed(() => {
+  const contact = getContact.value?.(props.contactId);
+  return (inboxesList.value || []).filter(
+    inbox =>
+      canCallContact(inbox, contact) &&
+      (!!props.phone ||
+        getVoiceCallProvider(inbox) === VOICE_CALL_PROVIDERS.TELEGRAM)
+  );
+});
+// A WhatsApp conversation identifies the contact by itself, without a phone number
 const conversationVoiceInbox = computed(() => {
   if (!props.conversationId) return null;
 
   const conversation = store.getters.getConversationById(props.conversationId);
-  return voiceInboxes.value.find(inbox => inbox.id === conversation?.inbox_id);
+  const inbox = (inboxesList.value || []).find(
+    ({ id }) => id === conversation?.inbox_id
+  );
+  const isCallable =
+    getVoiceCallProvider(inbox) === VOICE_CALL_PROVIDERS.WHATSAPP ||
+    voiceInboxes.value.includes(inbox);
+  return isCallable ? inbox : null;
 });
-const hasWhatsappConversationIdentity = computed(
-  () =>
-    getVoiceCallProvider(conversationVoiceInbox.value) ===
-    VOICE_CALL_PROVIDERS.WHATSAPP
-);
 
 const shouldRender = computed(
-  () =>
-    hasVoiceInboxes.value &&
-    (!!props.phone || hasWhatsappConversationIdentity.value)
+  () => voiceInboxes.value.length > 0 || !!conversationVoiceInbox.value
 );
 
 const isInitiatingCall = computed(() => {
@@ -98,11 +107,12 @@ const navigateToConversation = conversationId => {
 
 const whatsappCallSession = useWhatsappCallSession();
 
-const startWhatsappCall = async (inboxId, conversationIdHint) => {
+const startWebrtcCall = async (provider, inboxId, conversationIdHint) => {
   const response = await whatsappCallSession.initiateOutboundCall(
     conversationIdHint
       ? { conversationId: conversationIdHint }
-      : { contactId: props.contactId, inboxId }
+      : { contactId: props.contactId, inboxId },
+    provider
   );
   // The composable returns { status: 'locked' } when an init is already in
   // flight or a call is already active; treat that as a soft no-op rather than
@@ -132,7 +142,7 @@ const startWhatsappCall = async (inboxId, conversationIdHint) => {
     conversationId,
     inboxId,
     callDirection: VOICE_CALL_DIRECTION.OUTBOUND,
-    provider: VOICE_CALL_PROVIDERS.WHATSAPP,
+    provider,
   });
 
   useAlert(t('CONTACT_PANEL.CALL_INITIATED'));
@@ -143,9 +153,10 @@ const startCall = async (inboxId, conversationIdHint = null) => {
   if (isCallButtonDisabled.value) return;
 
   const inbox = (inboxesList.value || []).find(i => i.id === inboxId);
-  if (getVoiceCallProvider(inbox) === VOICE_CALL_PROVIDERS.WHATSAPP) {
+  const provider = getVoiceCallProvider(inbox);
+  if (isWebrtcCallProvider(provider)) {
     try {
-      await startWhatsappCall(inboxId, conversationIdHint);
+      await startWebrtcCall(provider, inboxId, conversationIdHint);
     } catch (error) {
       useAlert(
         error?.response?.data?.error ||

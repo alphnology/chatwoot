@@ -74,10 +74,19 @@ export const getVoiceCallProvider = inbox => {
 
 export const isVoiceCallEnabled = inbox => getVoiceCallProvider(inbox) !== null;
 
-// Telegram inboxes only receive calls
-export const canPlaceCalls = inbox =>
-  isVoiceCallEnabled(inbox) &&
-  getVoiceCallProvider(inbox) !== VOICE_CALL_PROVIDERS.TELEGRAM;
+// Telegram calls reach a Telegram user, known once they have called or written; the others take any contact
+export const canCallContact = (inbox, contact) => {
+  if (!isVoiceCallEnabled(inbox)) return false;
+  if (getVoiceCallProvider(inbox) !== VOICE_CALL_PROVIDERS.TELEGRAM)
+    return true;
+
+  const attributes =
+    contact?.additional_attributes || contact?.additionalAttributes;
+  return (
+    /^telegram:\d+$/.test(contact?.identifier || '') ||
+    !!(attributes?.social_telegram_user_id || attributes?.socialTelegramUserId)
+  );
+};
 
 // Combined channel + voice-wave badge glyph per voice-call provider.
 export const VOICE_CALL_ICONS = {

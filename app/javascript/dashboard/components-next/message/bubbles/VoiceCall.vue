@@ -15,7 +15,10 @@ import {
 import { useCallActions } from 'dashboard/composables/useCallSession';
 import { useWhatsappCallSession } from 'dashboard/composables/useWhatsappCallSession';
 import { useCallsStore } from 'dashboard/stores/calls';
-import { VOICE_CALL_PROVIDERS } from 'dashboard/helper/inbox';
+import {
+  VOICE_CALL_PROVIDERS,
+  isWebrtcCallProvider,
+} from 'dashboard/helper/inbox';
 import { formatDuration } from 'shared/helpers/timeHelper';
 import { useAlert } from 'dashboard/composables';
 import { ExceptionWithMessage } from 'shared/helpers/CustomErrors';
@@ -29,6 +32,23 @@ const LABEL_MAP = {
   [VOICE_CALL_STATUS.IN_PROGRESS]: 'CONVERSATION.VOICE_CALL.CALL_IN_PROGRESS',
   [VOICE_CALL_STATUS.COMPLETED]: 'CONVERSATION.VOICE_CALL.CALL_ENDED',
 };
+
+// Why the contact could not be reached; without one of these they just didn't pick up
+const UNREACHED_REASON_MAP = {
+  [VOICE_CALL_END_REASON.CONTACT_BUSY]: 'CONVERSATION.VOICE_CALL.CONTACT_BUSY',
+  [VOICE_CALL_END_REASON.CONTACT_UNKNOWN]:
+    'CONVERSATION.VOICE_CALL.CONTACT_UNKNOWN',
+  [VOICE_CALL_END_REASON.CONTACT_NOT_ALLOWED]:
+    'CONVERSATION.VOICE_CALL.CONTACT_NOT_ALLOWED',
+  [VOICE_CALL_END_REASON.RATE_LIMITED]: 'CONVERSATION.VOICE_CALL.RATE_LIMITED',
+};
+
+// Telegram never rang the contact
+const NOT_CALLED_REASONS = [
+  VOICE_CALL_END_REASON.CONTACT_UNKNOWN,
+  VOICE_CALL_END_REASON.CONTACT_NOT_ALLOWED,
+  VOICE_CALL_END_REASON.RATE_LIMITED,
+];
 
 const ICON_MAP = {
   [VOICE_CALL_STATUS.IN_PROGRESS]: 'i-ph-phone-call-bold',
@@ -79,9 +99,6 @@ const isOutbound = computed(() => {
   // right (outbound) and contact-authored ones on the left.
   return messageType.value === MESSAGE_TYPES.OUTGOING;
 });
-const isWhatsapp = computed(
-  () => call.value?.provider === VOICE_CALL_PROVIDERS.WHATSAPP
-);
 const isFailed = computed(() =>
   [
     VOICE_CALL_STATUS.NO_ANSWER,
@@ -145,6 +162,9 @@ const handledBy = computed(() =>
 
 const labelKey = computed(() => {
   if (LABEL_MAP[status.value]) return LABEL_MAP[status.value];
+  if (isOutbound.value && NOT_CALLED_REASONS.includes(endReason.value)) {
+    return 'CONVERSATION.VOICE_CALL.NOT_CALLED';
+  }
   if (isFailed.value) {
     return isOutbound.value
       ? 'CONVERSATION.VOICE_CALL.NO_ANSWER_OUTBOUND_LABEL'
@@ -160,7 +180,10 @@ const labelKey = computed(() => {
 const subtext = computed(() => {
   // Completed: "Handled by {agent} · 0:42" (drops either part when absent).
   if (status.value === VOICE_CALL_STATUS.COMPLETED) {
-    return [handledBy.value, formattedDuration.value]
+    const timeLimit =
+      endReason.value === VOICE_CALL_END_REASON.TIME_LIMIT &&
+      t('CONVERSATION.VOICE_CALL.TIME_LIMIT');
+    return [handledBy.value, formattedDuration.value, timeLimit]
       .filter(Boolean)
       .join(' · ');
   }
@@ -170,7 +193,10 @@ const subtext = computed(() => {
   if (isFailed.value) {
     // Missed/failed calls have no handler, so keep the reason rather than "Handled by".
     if (isOutbound.value) {
-      return t('CONVERSATION.VOICE_CALL.NO_ANSWER_OUTBOUND_SUBTEXT');
+      return t(
+        UNREACHED_REASON_MAP[endReason.value] ||
+          'CONVERSATION.VOICE_CALL.NO_ANSWER_OUTBOUND_SUBTEXT'
+      );
     }
     if (endReason.value === VOICE_CALL_END_REASON.OUTSIDE_WORKING_HOURS) {
       return t('CONVERSATION.VOICE_CALL.MISSED_CALL_OUTSIDE_HOURS');
@@ -272,8 +298,8 @@ const handleJoinCall = async () => {
 const canCallBack = computed(
   () =>
     isMissedInbound.value &&
-    call.value?.provider !== VOICE_CALL_PROVIDERS.TELEGRAM &&
-    (isWhatsapp.value || !!sender.value?.phoneNumber) &&
+    (isWebrtcCallProvider(call.value?.provider) ||
+      !!sender.value?.phoneNumber) &&
     !!inboxId.value &&
     !!conversationId.value &&
     !hasActiveCall.value &&
@@ -283,10 +309,12 @@ const canCallBack = computed(
 const handleCallBack = async () => {
   if (!canCallBack.value || isInitiatingCall.value) return;
   try {
-    if (isWhatsapp.value) {
-      const response = await whatsappCallSession.initiateOutboundCall({
-        conversationId: conversationId.value,
-      });
+    const provider = call.value?.provider;
+    if (isWebrtcCallProvider(provider)) {
+      const response = await whatsappCallSession.initiateOutboundCall(
+        { conversationId: conversationId.value },
+        provider
+      );
       if (response?.status === VOICE_CALL_OUTBOUND_INIT_STATUS.LOCKED) return;
       // Permission template path returns no call id — show banner, no widget yet.
       if (!response?.id) {
@@ -304,7 +332,7 @@ const handleCallBack = async () => {
         conversationId: conversationId.value,
         inboxId: inboxId.value,
         callDirection: VOICE_CALL_DIRECTION.OUTBOUND,
-        provider: VOICE_CALL_PROVIDERS.WHATSAPP,
+        provider,
       });
       return;
     }
