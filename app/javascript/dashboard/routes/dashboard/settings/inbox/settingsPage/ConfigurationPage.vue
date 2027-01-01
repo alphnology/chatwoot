@@ -17,6 +17,7 @@ import TextArea from 'next/textarea/TextArea.vue';
 import { sanitizeAllowedDomains } from 'dashboard/helper/URLHelper';
 import WhatsappBusinessManagementToken from './WhatsappBusinessManagementToken.vue';
 import HmacSecretKey from './components/HmacSecretKey.vue';
+import TelegramBotToken from './TelegramBotToken.vue';
 import { useConfig } from 'dashboard/composables/useConfig';
 
 export default {
@@ -31,6 +32,7 @@ export default {
     TextArea,
     WhatsappBusinessManagementToken,
     HmacSecretKey,
+    TelegramBotToken,
   },
   mixins: [inboxMixin],
   props: {
@@ -303,6 +305,7 @@ export default {
       <woot-code :script="inbox.callback_webhook_url" lang="html" />
     </SettingsFieldSection>
   </div>
+  <TelegramBotToken v-else-if="isATelegramChannel" :inbox="inbox" />
   <div v-else-if="isAWebWidgetInbox">
     <div class="space-y-4">
       <SettingsToggleSection

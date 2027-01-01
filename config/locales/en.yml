@@ -313,6 +313,11 @@ en:
           too_many_holidays: 'WhatsApp allows at most %{max} holidays in call hours'
           invalid_time: 'Call hours must be times from 00:00 to 23:59'
           close_before_open: 'Call hours must close after they open'
+    # [ALPHNOLOGY] errors of replacing the token of a Telegram bot inbox
+    telegram_bot:
+      other_bot: 'This token belongs to another bot. Use a token of the bot connected to this inbox.'
+      invalid_token: 'Telegram does not accept this token. Copy it again from BotFather.'
+      webhook_failed: 'Telegram accepted the token but could not connect it to this inbox, so it was not saved. Try again in a moment.'
     # [ALPHNOLOGY] errors of Telegram calls through the voice gateway
     telegram_calls:
       unsupported_inbox: 'Telegram calls are not available for this inbox'

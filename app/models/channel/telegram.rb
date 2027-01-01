@@ -25,6 +25,8 @@ class Channel::Telegram < ApplicationRecord
 
   before_validation :ensure_valid_bot_token, on: :create
   validates :bot_token, presence: true, uniqueness: true
+  # [ALPHNOLOGY] the token of an existing inbox can be replaced, but only with another token of its bot
+  validate :ensure_token_of_same_bot, on: :update, if: :bot_token_changed?
   before_save :setup_telegram_webhook
 
   def name
@@ -92,13 +94,28 @@ class Channel::Telegram < ApplicationRecord
     self.bot_name = response.parsed_response['result']['username']
   end
 
+  # [ALPHNOLOGY] a token starts with its bot's id. Another bot can't write to the contacts of this inbox.
+  def ensure_token_of_same_bot
+    return errors.add(:base, I18n.t('errors.telegram_bot.other_bot')) if bot_token.to_s.split(':').first != bot_token_was.to_s.split(':').first
+
+    response = HTTParty.get("#{telegram_api_url}/getMe")
+    return errors.add(:base, I18n.t('errors.telegram_bot.invalid_token')) unless response.success?
+
+    self.bot_name = response.parsed_response['result']['username']
+  end
+
   def setup_telegram_webhook
     HTTParty.post("#{telegram_api_url}/deleteWebhook")
     response = HTTParty.post("#{telegram_api_url}/setWebhook",
                              body: {
                                url: "#{ENV.fetch('FRONTEND_URL', nil)}/webhooks/telegram/#{bot_token}"
                              })
-    errors.add(:bot_token, 'error setting up the webook') unless response.success?
+    return if response.success?
+    # [ALPHNOLOGY] don't keep a new token that receives no messages
+    return errors.add(:bot_token, 'error setting up the webook') unless persisted? && bot_token_changed?
+
+    errors.add(:base, I18n.t('errors.telegram_bot.webhook_failed'))
+    raise ActiveRecord::RecordInvalid, self
   end
 
   def send_message(message)

@@ -99,6 +99,11 @@ es:
     sessions:
       cannot_revoke_current: No puede revocar la sesión actual.
   errors:
+    # [ALPHNOLOGY] errors of replacing the token of a Telegram bot inbox
+    telegram_bot:
+      other_bot: 'Este token es de otro bot. Usa un token del bot conectado a esta bandeja de entrada.'
+      invalid_token: 'Telegram no acepta este token. Cópialo de nuevo desde BotFather.'
+      webhook_failed: 'Telegram aceptó el token, pero no pudo conectarlo a esta bandeja de entrada, así que no se guardó. Inténtalo de nuevo en un momento.'
     # [ALPHNOLOGY] errors of Telegram calls through the voice gateway
     telegram_calls:
       unsupported_inbox: 'Las llamadas de Telegram no están disponibles en esta bandeja de entrada'

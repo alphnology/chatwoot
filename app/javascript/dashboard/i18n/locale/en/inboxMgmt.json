@@ -609,6 +609,13 @@
           "SUBTITLE": "Configure the bot token you have obtained from Telegram BotFather.",
           "PLACEHOLDER": "Bot Token"
         },
+        "REPLACE_TOKEN": {
+          "TITLE": "Replace bot token",
+          "HELP": "If you revoked the bot's token in BotFather, enter the new one here. Conversations are kept.",
+          "PLACEHOLDER": "New bot token",
+          "BUTTON": "Update",
+          "SUCCESS": "The bot token was replaced"
+        },
         "SUBMIT_BUTTON": "Create Telegram Channel",
         "API": {
           "ERROR_MESSAGE": "We were not able to save the telegram channel"
