@@ -3,6 +3,48 @@ require 'rails_helper'
 RSpec.describe Channel::Telegram do
   let(:telegram_channel) { create(:channel_telegram) }
 
+  describe 'replacing the bot token' do
+    # Loaded again, because the factory turns off the calls to Telegram
+    let(:channel) { described_class.find(create(:channel_telegram, bot_token: '123:old').id) }
+    let(:api) { 'https://api.telegram.org/bot123:new' }
+
+    def stub_telegram(webhook_status: 200)
+      stub_request(:get, "#{api}/getMe")
+        .to_return(status: 200, body: { ok: true, result: { username: 'renamed_bot' } }.to_json, headers: { 'Content-Type' => 'application/json' })
+      stub_request(:post, "#{api}/deleteWebhook").to_return(status: 200)
+      stub_request(:post, "#{api}/setWebhook").to_return(status: webhook_status)
+    end
+
+    it 'takes a new token of the same bot and connects its webhook' do
+      stub_telegram
+
+      channel.update!(bot_token: '123:new')
+
+      expect(channel.reload).to have_attributes(bot_token: '123:new', bot_name: 'renamed_bot')
+      expect(WebMock).to(have_requested(:post, "#{api}/setWebhook")
+        .with { |request| CGI.unescape(request.body).end_with?('/webhooks/telegram/123:new') })
+    end
+
+    it 'refuses the token of another bot without asking Telegram' do
+      expect { channel.update!(bot_token: '999:new') }.to raise_error(ActiveRecord::RecordInvalid, /another bot/)
+      expect(channel.reload.bot_token).to eq('123:old')
+    end
+
+    it 'refuses a token Telegram does not accept' do
+      stub_request(:get, "#{api}/getMe").to_return(status: 401)
+
+      expect { channel.update!(bot_token: '123:new') }.to raise_error(ActiveRecord::RecordInvalid, /does not accept/)
+      expect(channel.reload.bot_token).to eq('123:old')
+    end
+
+    it 'keeps the old token when the webhook cannot be connected' do
+      stub_telegram(webhook_status: 500)
+
+      expect { channel.update!(bot_token: '123:new') }.to raise_error(ActiveRecord::RecordInvalid, /not saved/)
+      expect(channel.reload.bot_token).to eq('123:old')
+    end
+  end
+
   describe '#convert_markdown_to_telegram_html' do
     subject { telegram_channel.send(:convert_markdown_to_telegram_html, text) }
 

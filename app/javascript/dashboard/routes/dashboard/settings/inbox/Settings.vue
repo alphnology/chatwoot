@@ -249,6 +249,7 @@ export default {
         this.isATwilioWhatsAppChannel ||
         this.isBandwidthInbox ||
         this.isALineChannel ||
+        this.isATelegramChannel ||
         this.isAPIInbox ||
         (this.isAnEmailChannel && !this.inbox.provider) ||
         this.shouldShowWhatsAppConfiguration ||
